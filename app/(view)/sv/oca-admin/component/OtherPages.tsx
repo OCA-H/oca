@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { EXPORT_KINDS, type ExportKind } from '@/app/api/(features)/sv/oca-admin/schema';
+import { adminService } from '@/app/(view)/sv/admin/services';
 import { ocaAdminService, type DonorPassRow, type ExportCounts, type Occasion } from '../services/ocaAdmin.service';
 import { OaIcon, type OaIconName } from './OaIcon';
 import { DataTable, Dash, filterParams, money, PagedList, PageHead, Pager, plural, TableSkeleton } from './OaUi';
@@ -14,6 +15,19 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const DashboardPage: React.FC<{ ctx: OaContext }> = ({ ctx }) => {
   const total = ctx.summary?.members;
+  // How many products the shop has, and how many are on sale; the tile shows it once loaded.
+  const [products, setProducts] = useState<{ all: number; onSale: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    adminService.listShopProducts().then(
+      (list) => live && setProducts({ all: list.length, onSale: list.filter((p) => p.active && !p.soldOut).length }),
+      () => undefined
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const productsSub = products ? `${plural(products.all, 'product', 'products')} · ${plural(products.onSale, 'on sale', 'on sale')}` : '';
   const tiles: [string, string, OaIconName, string][] = [
     ['create-account', 'Create Account', 'plus', ''],
     ['update-account', 'Update Account', 'edit', total === undefined ? '' : plural(total, 'member', 'members')],
@@ -22,6 +36,8 @@ export const DashboardPage: React.FC<{ ctx: OaContext }> = ({ ctx }) => {
     ['dinner-bookings', 'Dinner Bookings', 'ticket', ''],
     ['golf-bookings', 'Golf Bookings', 'ticket', ''],
     ['contributions', 'Contributions', 'rupee', ''],
+    ['shop-orders', 'Shop Orders', 'bag', ''],
+    ['shop-products', 'Shop Products', 'tag', productsSub],
     ['export-data', 'Export Data', 'download', plural(EXPORT_KINDS.length, 'file', 'files')],
     ['delete-account', 'Delete Account', 'trash', ''],
   ];
