@@ -127,6 +127,13 @@
       "when": 1795600444576,
       "tag": "0017_shop_order_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795601270303,
+      "tag": "0018_shop_products",
+      "breakpoints": true
     }
   ]
 }

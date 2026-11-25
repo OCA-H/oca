@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useContact } from '@/app/(view)/common/component/ContactProvider';
 import { flyToCart } from '@/app/(view)/common/helper/cartBadge';
-import { SHOP_PRODUCTS, hasSizes, type ShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
+import { hasSizes, type ShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
 import { useShop } from '../handler/ShopProvider';
 import { money } from '../helper/shop.helper';
 import { SHOP_CONTENT, SHOP_ROUTES } from '../content/shop.content';
@@ -110,6 +110,7 @@ const ProductCard: React.FC<{ product: ShopProduct; onChart: (p: ShopProduct, si
 
 export const ShopListView: React.FC = () => {
   const contact = useContact();
+  const { products } = useShop();
   const heading = usePageArrival('Shop');
   const [chart, setChart] = useState<{ product: ShopProduct; size: string } | null>(null);
 
@@ -130,10 +131,11 @@ export const ShopListView: React.FC = () => {
       <section className="sp-sec">
         <div className="wrap">
           <div className="sp-grid">
-            {SHOP_PRODUCTS.map((p) => (
+            {products.map((p) => (
               <ProductCard key={p.slug} product={p} onChart={(product, size) => setChart({ product, size })} />
             ))}
           </div>
+          {products.length === 0 && <p className="sp-sub">New merchandise is on its way. Please check back soon.</p>}
           <div className="sp-facts">
             <span>
               <ShopIcon name="truck" />

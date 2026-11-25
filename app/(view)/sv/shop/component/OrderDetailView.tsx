@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { flyToCart } from '@/app/(view)/common/helper/cartBadge';
 import { useContact } from '@/app/(view)/common/component/ContactProvider';
-import { findShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
 import { useShop } from '../handler/ShopProvider';
 import { formatDate, formatDateTime, formatPaymentMode, itemOption, money, orderState, orderToLines, plural } from '../helper/shop.helper';
 import type { MemberShopOrder } from '../services/shop.service';
@@ -18,7 +17,7 @@ const firstName = (fullName: string) =>
 
 /** The item's picture from the catalogue, or a parcel for a product no longer in the shop. */
 export const OrderItemThumb: React.FC<{ slug: string }> = ({ slug }) => {
-  const product = findShopProduct(slug);
+  const product = useShop().findProduct(slug);
   return <div className="sp-thumb">{product ? <ProductArt product={product} /> : <ShopIcon name="box" />}</div>;
 };
 
@@ -52,7 +51,7 @@ const DeliveryTrack: React.FC<{ order: MemberShopOrder }> = ({ order }) => {
 export const OrderDetailView: React.FC<{ order: MemberShopOrder; placed: boolean; error: boolean }> = ({ order, placed, error }) => {
   const router = useRouter();
   const contact = useContact();
-  const { ready, completeOrder, addLines, showToast } = useShop();
+  const { products, findProduct, ready, completeOrder, addLines, showToast } = useShop();
   const state = orderState(order);
   const paid = order.status === 'paid';
   const cancelled = order.deliveryStatus === 'cancelled';
@@ -81,7 +80,7 @@ export const OrderDetailView: React.FC<{ order: MemberShopOrder; placed: boolean
   }, [pending, router]);
 
   const reorder = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const lines = orderToLines(order);
+    const lines = orderToLines(order, products);
     if (!lines.length) {
       showToast('These items are no longer on sale.');
       return;
@@ -189,7 +188,7 @@ export const OrderDetailView: React.FC<{ order: MemberShopOrder; placed: boolean
                     <div className="sp-sum-item" key={`${item.slug}-${item.size ?? ''}`}>
                       <OrderItemThumb slug={item.slug} />
                       <div className="sp-sum-t">
-                        <b>{findShopProduct(item.slug) ? <Link href={SHOP_ROUTES.product(item.slug)}>{item.name}</Link> : item.name}</b>
+                        <b>{findProduct(item.slug) ? <Link href={SHOP_ROUTES.product(item.slug)}>{item.name}</Link> : item.name}</b>
                         <span>
                           {itemOption(item)} · {money(item.unitPrice)} × {item.quantity}
                         </span>

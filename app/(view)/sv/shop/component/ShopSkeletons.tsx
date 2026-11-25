@@ -74,7 +74,7 @@ export const ProductSkeleton: React.FC = () => (
     <section className="sp-sec tight">
       <div className="wrap">
         <div className="sp-pdp">
-          <Sk h="auto" r="var(--radius-m)" style={{ aspectRatio: '1 / 1' }} />
+          <Sk h="auto" r="var(--radius-m)" className="sp-pdp-art" />
           <div style={{ display: 'grid', gap: 14 }}>
             <Sk w="70%" h={36} r={8} />
             <Sk w={110} h={26} r={6} />

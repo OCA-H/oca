@@ -18,6 +18,7 @@ import {
 import { BirthdaysPage, DashboardPage, DonorPassPage, ExportDataPage } from './OtherPages';
 import { ContributionsPage, DinnerBookingsPage, GolfBookingsPage, MembershipsPage } from './OrderPages';
 import { ShopOrdersPage } from './ShopOrderPages';
+import { ShopProductsPage } from './ShopProductPages';
 import '../ocaAdmin.css';
 
 /** The menu: the old portal's items, in its order, with group captions. */
@@ -34,6 +35,7 @@ const NAV: { route: string; label: string; icon: OaIconName; group?: string }[] 
   { route: 'golf-bookings', label: 'Golf Bookings', icon: 'ticket' },
   { route: 'contributions', label: 'Contributions', icon: 'rupee' },
   { route: 'shop-orders', label: 'Shop Orders', icon: 'bag' },
+  { route: 'shop-products', label: 'Shop Products', icon: 'tag', group: 'Shop' },
   { route: 'delete-account', label: 'Delete Account', icon: 'trash', group: 'Tools' },
   { route: 'duplicate-account', label: 'Duplicate Account', icon: 'copy' },
   { route: 'export-data', label: 'Export Data', icon: 'download' },
@@ -408,6 +410,8 @@ export const OcaAdminView: React.FC = () => {
         return <ContributionsPage ctx={ctx} />;
       case 'shop-orders':
         return <ShopOrdersPage ctx={ctx} />;
+      case 'shop-products':
+        return <ShopProductsPage ctx={ctx} />;
       case 'export-data':
         return <ExportDataPage ctx={ctx} />;
       case 'birthdays':

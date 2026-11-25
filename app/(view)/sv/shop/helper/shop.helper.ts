@@ -22,10 +22,10 @@ export interface PricedLine {
 }
 
 /** What the lines come to. Only for display: the server prices the order itself. */
-export function calc(lines: ShopLineInput[]) {
+export function calc(lines: ShopLineInput[], products: readonly ShopProduct[]) {
   const items: PricedLine[] = [];
   for (const line of lines) {
-    const product = findShopProduct(line.slug);
+    const product = findShopProduct(products, line.slug);
     if (product) items.push({ product, size: line.size, qty: line.qty, total: product.price * line.qty });
   }
   const sub = items.reduce((n, x) => n + x.total, 0);
@@ -34,11 +34,11 @@ export function calc(lines: ShopLineInput[]) {
 }
 
 /** Drops lines whose product left the shop, sold out, or lost its size; caps quantities. */
-export function tidyLines(raw: unknown): ShopLineInput[] {
+export function tidyLines(raw: unknown, products: readonly ShopProduct[]): ShopLineInput[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((l): l is ShopLineInput => {
-      const p = l && typeof l === 'object' ? findShopProduct(String((l as ShopLineInput).slug)) : null;
+      const p = l && typeof l === 'object' ? findShopProduct(products, String((l as ShopLineInput).slug)) : null;
       if (!p || p.soldOut) return false;
       const { qty, size } = l as ShopLineInput;
       return Number.isInteger(qty) && qty >= 1 && (!hasSizes(p) || (SHOP_SIZES as readonly string[]).includes(size));
@@ -104,5 +104,5 @@ export const formatPaymentMode = (mode: string | null) => (mode && mode !== 'nul
 export const itemOption = (item: { size: string | null; unit: string | null }) => (item.size ? `Size ${item.size}` : item.unit ?? '');
 
 /** The order's lines back as cart lines, for "Buy again" and "Try again": only what is still on sale. */
-export const orderToLines = (order: MemberShopOrder): ShopLineInput[] =>
-  tidyLines(order.items.map((item) => ({ slug: item.slug, size: item.size ?? '', qty: item.quantity })));
+export const orderToLines = (order: MemberShopOrder, products: readonly ShopProduct[]): ShopLineInput[] =>
+  tidyLines(order.items.map((item) => ({ slug: item.slug, size: item.size ?? '', qty: item.quantity })), products);

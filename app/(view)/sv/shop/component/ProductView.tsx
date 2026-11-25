@@ -1,18 +1,16 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { flyToCart } from '@/app/(view)/common/helper/cartBadge';
-import { SHOP_SETTINGS, SHOP_SIZES, SIZE_CHARTS, findShopProduct, hasSizes } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
+import { SHOP_SETTINGS, SHOP_SIZES, SIZE_CHARTS, hasSizes, type ShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
 import { useShop } from '../handler/ShopProvider';
 import { money } from '../helper/shop.helper';
 import { SHOP_ROUTES } from '../content/shop.content';
 import { DeliveryNote, ProductArt, ShopCrumb, usePageArrival } from './ShopParts';
 import { SizeChartDialog } from './SizeChartDialog';
 
-export const ProductView: React.FC<{ slug: string }> = ({ slug }) => {
-  const p = findShopProduct(slug);
+export const ProductView: React.FC<{ product: ShopProduct }> = ({ product: p }) => {
   const router = useRouter();
   const { ready, addLine, setDirect } = useShop();
   const [size, setSize] = useState('');
@@ -20,30 +18,10 @@ export const ProductView: React.FC<{ slug: string }> = ({ slug }) => {
   const [sizeError, setSizeError] = useState(false);
   const [added, setAdded] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
+  const [photo, setPhoto] = useState(0);
   const sizesRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const heading = usePageArrival(p?.name ?? 'Shop');
-
-  if (!p) {
-    return (
-      <div className="sp-root">
-        <ShopCrumb items={[['Shop', SHOP_ROUTES.shop], ['Not found', null]]} />
-        <section className="sp-sec">
-          <div className="wrap">
-            <h1 className="sp-h1" ref={heading} tabIndex={-1}>
-              We could not find that product
-            </h1>
-            <p className="sp-sub">
-              It may no longer be on sale.{' '}
-              <Link className="sp-link" href={SHOP_ROUTES.shop}>
-                See everything in the shop
-              </Link>
-            </p>
-          </div>
-        </section>
-      </div>
-    );
-  }
+  const heading = usePageArrival(p.name);
 
   const sized = hasSizes(p);
   const chart = p.chart ? SIZE_CHARTS[p.chart] : null;
@@ -73,8 +51,27 @@ export const ProductView: React.FC<{ slug: string }> = ({ slug }) => {
       <section className="sp-sec tight">
         <div className="wrap">
           <div className="sp-pdp">
-            <div className="sp-stage" role="img" aria-label={p.name} ref={stageRef}>
-              <ProductArt product={p} />
+            <div className="sp-gallery">
+              <div className="sp-stage" role="img" aria-label={p.images.length > 1 ? `${p.name}, photo ${photo + 1} of ${p.images.length}` : p.name} ref={stageRef}>
+                <ProductArt product={p} image={p.images[photo]} />
+              </div>
+              {p.images.length > 1 && (
+                <div className="sp-gthumbs" role="group" aria-label="Photos">
+                  {p.images.map((src, i) => (
+                    <button
+                      type="button"
+                      key={src}
+                      className={`sp-gthumb${i === photo ? ' on' : ''}`}
+                      aria-label={`Show photo ${i + 1}`}
+                      aria-pressed={i === photo}
+                      onClick={() => setPhoto(i)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" loading="lazy" decoding="async" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <h1 ref={heading} tabIndex={-1}>
@@ -157,17 +154,23 @@ export const ProductView: React.FC<{ slug: string }> = ({ slug }) => {
               )}
               <DeliveryNote />
 
+              {(p.about.length > 0 || p.care) && (
               <div className="sp-more">
                 <h2>About this product</h2>
-                <ul>
-                  {p.about.map((a) => (
-                    <li key={a}>{a}</li>
-                  ))}
-                </ul>
-                <p>
-                  <b>Care.</b> {p.care}
-                </p>
+                {p.about.length > 0 && (
+                  <ul>
+                    {p.about.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                )}
+                {p.care && (
+                  <p>
+                    <b>Care.</b> {p.care}
+                  </p>
+                )}
               </div>
+              )}
             </div>
           </div>
         </div>

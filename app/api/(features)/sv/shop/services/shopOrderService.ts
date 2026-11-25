@@ -11,10 +11,11 @@ import {
   INDIAN_STATES,
   SHOP_SETTINGS,
   SHOP_SIZES,
-  findShopProduct,
   hasSizes,
 } from "../catalog/shopCatalog";
 import { ShopOrderRepository } from "../repository/shopOrderRepository";
+import { ShopProductRepository } from "../repository/shopProductRepository";
+import { toShopProduct } from "./shopProductService";
 import {
   SHOP_DELIVERY_STATUSES,
   type NewShopOrderItem,
@@ -43,17 +44,19 @@ const normaliseMobile = (value: string) => value.replace(/[\s-]/g, "").replace(/
 type PricedLine = Omit<NewShopOrderItem, "shopOrderId">;
 
 /**
- * Checks the lines the browser sent (slug, size, quantity) against the catalogue and prices them.
+ * Checks the lines the browser sent (slug, size, quantity) against the products in the database
+ * (read fresh, not cached, so a price changed a moment ago is the price charged) and prices them.
  * The browser never sends a price: everything charged is worked out here.
  */
-function priceLines(payload: unknown): PricedLine[] {
+async function priceLines(payload: unknown, products: ShopProductRepository): Promise<PricedLine[]> {
   if (!Array.isArray(payload) || payload.length === 0) throw HttpError.badRequest("Your cart is empty.");
   if (payload.length > SHOP_SETTINGS.maxLines) throw HttpError.badRequest(`Please order at most ${SHOP_SETTINGS.maxLines} different items at once.`);
 
   const merged = new Map<string, PricedLine>();
   for (const raw of payload) {
     const line = (raw ?? {}) as Record<string, unknown>;
-    const product = findShopProduct(text(line.slug, 60));
+    const row = await products.findActiveBySlug(text(line.slug, 60));
+    const product = row ? toShopProduct(row) : null;
     if (!product) throw HttpError.badRequest("One of the items is no longer in the shop. Please check your cart.");
     if (product.soldOut) throw HttpError.conflict(`${product.name} has just sold out. Please remove it from your cart.`);
 
@@ -240,7 +243,8 @@ export interface ShopCheckout extends CcAvenueCheckout {
 export class ShopOrderService {
   constructor(
     private readonly repository: ShopOrderRepository,
-    private readonly users: UserRepository
+    private readonly users: UserRepository,
+    private readonly products: ShopProductRepository = new ShopProductRepository()
   ) {}
 
   /**
@@ -253,7 +257,7 @@ export class ShopOrderService {
     if (!user.email) throw HttpError.badRequest("Please add your email address in My Account first, so we can send your order confirmation.");
 
     const delivery = readDelivery(body.delivery);
-    const lines = priceLines(body.lines);
+    const lines = await priceLines(body.lines, this.products);
     const itemTotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
     const deliveryCharge = SHOP_SETTINGS.deliveryCharge;
     const amount = itemTotal + deliveryCharge;

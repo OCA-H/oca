@@ -40,14 +40,14 @@ const subLine = (order: MemberShopOrder) => {
 
 export const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders, total, page, pageSize }) => {
   const router = useRouter();
-  const { ready, addLines, showToast } = useShop();
+  const { products, ready, addLines, showToast } = useShop();
   const heading = usePageArrival('My orders');
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = Math.min(total, page * pageSize);
 
   const reorder = (order: MemberShopOrder, e: React.MouseEvent<HTMLButtonElement>) => {
-    const lines = orderToLines(order);
+    const lines = orderToLines(order, products);
     if (!lines.length) {
       showToast('These items are no longer on sale.');
       return;

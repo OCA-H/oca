@@ -1,10 +1,10 @@
-// The OCA shop's range, settings and size charts. Read by the shop pages (to show the products) and
-// by the server (to price an order): the browser only ever sends a product's slug, size and
-// quantity, and the amount charged is always worked out from this file.
+// The OCA shop's settings, size charts and product shape. The products themselves are in the
+// database (shop_products), edited in the OCA admin console under Shop Products; the shop pages get
+// them from the shop layout and the server prices every order from them: the browser only ever sends
+// a product's slug, size and quantity.
 //
-// TO CHANGE THE RANGE: edit SHOP_PRODUCTS below (names, prices, text, sizes, sold out). The artwork
-// is drawn from `kind` and `color` (see the shop's ProductArt); photos can replace it later.
-// No "server-only" here: the shop pages import it too, and nothing in it is secret.
+// A product shows its uploaded photos; without any, a drawing made from `kind` and `color` (see the
+// shop's ProductArt). No "server-only" here: the shop pages import it too, and nothing in it is secret.
 
 /** Shop-wide settings. */
 export const SHOP_SETTINGS = {
@@ -30,7 +30,8 @@ export const INDIAN_STATES = [
 ] as const;
 
 /** The drawings ProductArt knows. */
-export type ShopArtKind = "tee" | "polo" | "hoodie" | "cap" | "tie" | "tote" | "mug" | "bottle" | "notebook" | "cufflinks" | "keychain";
+export const SHOP_ART_KINDS = ["tee", "polo", "hoodie", "cap", "tie", "tote", "mug", "bottle", "notebook", "cufflinks", "keychain"] as const;
+export type ShopArtKind = (typeof SHOP_ART_KINDS)[number];
 
 /** One row of a size chart, in inches (centimetres are worked out from these). */
 export interface SizeChartRow {
@@ -93,6 +94,10 @@ export const SIZE_CHARTS = {
 } satisfies Record<string, SizeChart>;
 
 export type SizeChartName = keyof typeof SIZE_CHARTS;
+export const SIZE_CHART_NAMES = Object.keys(SIZE_CHARTS) as SizeChartName[];
+
+/** The most photos one product can have. */
+export const MAX_PRODUCT_IMAGES = 8;
 
 export interface ShopProduct {
   slug: string;
@@ -110,61 +115,12 @@ export interface ShopProduct {
   short: string;
   about: string[];
   care: string;
+  /** Uploaded photos (/api/shop/media/...), the main one first. None: the drawing is shown. */
+  images: string[];
 }
 
-/* SAMPLE CONTENT: replace with the real products. */
-export const SHOP_PRODUCTS: ShopProduct[] = [
-  {
-    slug: "columban-polo", name: "Columban Polo", price: 1099, kind: "polo", color: "#0F5E2D", crest: "gold", chart: "polo",
-    short: "A smart polo with the OCA crest embroidered on the chest. Made for the golf course, the dinner table and everything in between.",
-    about: ["Soft cotton piqué, regular fit", "Crest embroidered on the left chest", "Easy to wash and wear"],
-    care: "Machine wash cold with similar colours. Do not bleach. Iron on low heat, away from the embroidery.",
-  },
-  {
-    slug: "heritage-tee", name: "Heritage Tee", price: 599, kind: "tee", color: "#0F5E2D", chart: "tee",
-    short: "A relaxed round-neck tee with the crest printed on the chest. The one you will reach for every weekend.",
-    about: ["Soft cotton jersey, relaxed fit", "Crest printed on the chest", "Pre-washed to keep its shape"],
-    care: "Machine wash cold, inside out. Do not bleach. Tumble dry low.",
-  },
-  {
-    slug: "oca-hoodie", name: "OCA Hoodie", price: 1799, kind: "hoodie", color: "#2E3432", chart: "hoodie",
-    short: "A warm, heavyweight hoodie with a front pocket and the crest on the chest. Made for December mornings.",
-    about: ["Brushed fleece lining, relaxed fit", "Crest printed on the chest", "Front pocket and drawstring hood"],
-    care: "Machine wash cold, inside out. Do not bleach. Dry flat or tumble dry low.",
-  },
-  {
-    slug: "crest-cap", name: "Crest Cap", price: 449, kind: "cap", color: "#0F5E2D", crest: "gold", unit: "Adjustable, fits most",
-    short: "A classic six-panel cap with the crest embroidered on the front and an adjustable strap at the back.",
-    about: ["Cotton twill, six panels", "Crest embroidered on the front", "Adjustable strap, fits most"],
-    care: "Spot clean or hand wash. Do not machine wash. Air dry.",
-  },
-  {
-    slug: "crest-mug", name: "Crest Mug", price: 399, kind: "mug", color: "#F4F4EF", unit: "325 ml",
-    short: "A glossy ceramic mug with the crest on the side. Your desk deserves it.",
-    about: ["Glazed ceramic, 325 ml", "Crest printed on the side", "Dishwasher and microwave safe"],
-    care: "Dishwasher safe. Hand wash to keep the print bright for longer.",
-  },
-  {
-    slug: "steel-bottle", name: "Steel Bottle", price: 749, kind: "bottle", color: "#0F5E2D", unit: "750 ml",
-    short: "A matte steel bottle with the crest and OCA lettering. Good for the golf course and the long drive home.",
-    about: ["Stainless steel, 750 ml", "Crest and OCA lettering on the front", "Leak-proof screw cap"],
-    care: "Hand wash with warm soapy water. Not dishwasher safe.",
-  },
-  {
-    slug: "everyday-tote", name: "Everyday Tote", price: 399, kind: "tote", color: "#EDE6D3", unit: "One size",
-    short: "A sturdy canvas tote with the crest and “Old Columbans” printed on the front. Big enough for the gym kit or the groceries.",
-    about: ["Heavy cotton canvas", "Crest and name printed on the front", "Long handles, fits over the shoulder"],
-    care: "Hand wash cold. Dry in the shade.",
-  },
-  {
-    slug: "oca-notebook", name: "OCA Notebook", price: 299, kind: "notebook", color: "#1B2A49", crest: "gold", unit: "A5", soldOut: true,
-    short: "A hard-cover A5 notebook with a gold-foil crest and an elastic closure. For notes, plans and the odd speech.",
-    about: ["A5, hard cover, 192 ruled pages", "Gold-foil crest on the cover", "Elastic closure and ribbon marker"],
-    care: "Keep dry.",
-  },
-];
-
-export const findShopProduct = (slug: string): ShopProduct | null => SHOP_PRODUCTS.find((p) => p.slug === slug) ?? null;
+/** The product with this slug in `products`, or null. */
+export const findShopProduct = (products: readonly ShopProduct[], slug: string): ShopProduct | null => products.find((p) => p.slug === slug) ?? null;
 
 /** Whether the product is sold in sizes (and so needs one chosen). */
 export const hasSizes = (product: ShopProduct): boolean => Boolean(product.chart);

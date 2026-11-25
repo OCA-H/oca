@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/app/(view)/common/helper/useAuth';
 import { announceCartChange, cartStorageKey } from '@/app/(view)/common/helper/cartBadge';
-import { SHOP_SETTINGS, type ShopLineInput } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
+import { SHOP_SETTINGS, findShopProduct, type ShopLineInput, type ShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
 import { tidyLines } from '../helper/shop.helper';
 import type { ShopBuyer } from '../services/shop.service';
 
@@ -28,6 +28,10 @@ interface Toast {
 }
 
 interface ShopState {
+  /** The products on sale, in shop order (from the database, via the shop layout). */
+  products: ShopProduct[];
+  /** The product with this slug, or null if it is no longer in the shop. */
+  findProduct: (slug: string) => ShopProduct | null;
   /** False until the member is known and their cart has been read. */
   ready: boolean;
   cart: ShopLineInput[];
@@ -82,7 +86,7 @@ function merge(cart: ShopLineInput[], line: ShopLineInput): ShopLineInput[] {
   return cart.map((l, j) => (j === i ? { ...l, qty: Math.min(SHOP_SETTINGS.maxQty, l.qty + line.qty) } : l));
 }
 
-export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const ShopProvider: React.FC<{ products: ShopProduct[]; children: React.ReactNode }> = ({ products, children }) => {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
@@ -97,8 +101,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // userId is only known in the browser (useAuth has no answer on the server), so storage is there.
   if (userId !== null && loadedFor !== userId) {
     setLoadedFor(userId);
-    setCart(tidyLines(read(window.localStorage, cartKey(userId), [])));
-    const savedDirect = tidyLines([read<ShopLineInput | null>(window.sessionStorage, DIRECT_KEY, null)].filter(Boolean));
+    setCart(tidyLines(read(window.localStorage, cartKey(userId), []), products));
+    const savedDirect = tidyLines([read<ShopLineInput | null>(window.sessionStorage, DIRECT_KEY, null)].filter(Boolean), products);
     setDirectState(savedDirect[0] ?? null);
     setBuyerState(read<ShopBuyer | null>(window.sessionStorage, buyerKey(userId), null));
   }
@@ -107,11 +111,11 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (userId === null) return;
     const onStorage = (e: StorageEvent) => {
-      if (e.key === cartKey(userId)) setCart(tidyLines(read(window.localStorage, cartKey(userId), [])));
+      if (e.key === cartKey(userId)) setCart(tidyLines(read(window.localStorage, cartKey(userId), []), products));
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [userId]);
+  }, [userId, products]);
 
   const ready = userId !== null && loadedFor === userId;
 
@@ -145,6 +149,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const value = useMemo<ShopState>(
     () => ({
+      products,
+      findProduct: (slug) => findShopProduct(products, slug),
       ready,
       cart,
       cartCount: cart.reduce((n, l) => n + l.qty, 0),
@@ -210,7 +216,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       showToast,
       hideToast,
     }),
-    [ready, cart, direct, buyer, toast, saveCart, userId, showToast, hideToast]
+    [products, ready, cart, direct, buyer, toast, saveCart, userId, showToast, hideToast]
   );
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;

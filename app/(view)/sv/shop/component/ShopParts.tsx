@@ -81,12 +81,18 @@ export const ShopArtDefs: React.FC = () => (
 );
 
 /**
- * A product's drawing. The SVG markup is built only from the catalogue's own values (see
- * productArt.ts), so it is set as HTML rather than rebuilt as React elements.
+ * A product's picture: its photo (`image`, else its first uploaded one), or, with none, its drawing.
+ * The drawing's SVG markup is built only from the product's own checked values (see productArt.ts),
+ * so it is set as HTML rather than rebuilt as React elements.
  */
-export const ProductArt: React.FC<{ product: Pick<ShopProduct, 'kind' | 'color' | 'crest'> }> = ({ product }) => (
-  <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: productArtSvg(product.kind, product.color, product.crest) }} />
-);
+export const ProductArt: React.FC<{ product: Pick<ShopProduct, 'kind' | 'color' | 'crest' | 'images' | 'name'>; image?: string }> = ({ product, image }) => {
+  const photo = image ?? product.images?.[0];
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="sp-photo" src={photo} alt="" loading="lazy" decoding="async" />;
+  }
+  return <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: productArtSvg(product.kind, product.color, product.crest) }} />;
+};
 
 /* ------------------------------ page pieces ------------------------------ */
 
@@ -153,7 +159,8 @@ export const OrderSummary: React.FC<{
   plain?: boolean;
   withNote?: boolean;
 }> = ({ lines, change, plain, withNote }) => {
-  const c = calc(lines);
+  const { products } = useShop();
+  const c = calc(lines, products);
   return (
     <div className={`sp-card-box${plain ? '' : ' sp-sum'}`}>
       <h2 style={plain ? { fontSize: 18 } : undefined}>

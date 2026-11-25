@@ -2,8 +2,8 @@ import type { ShopArtKind } from '@/app/api/(features)/sv/shop/catalog/shopCatal
 
 // OCA merchandise artwork: one parametric SVG per kind of product, with the crest (a luminance mask,
 // #ocaM, drawn once by ShopArtDefs) tinted to suit the garment. Ported from the shop design. The
-// output is built only from the catalogue's own values (kind, colour), never from user input, so it
-// is safe to set as innerHTML. Ids inside a drawing come from its kind and colour, so the server and
+// output is built only from a product's kind (one of SHOP_ART_KINDS) and colour (#RRGGBB), both
+// checked when an admin saves the product and checked again below, so it is safe to set as innerHTML. Ids inside a drawing come from its kind and colour, so the server and
 // the browser draw the same markup, and two copies of one product share identical definitions.
 
 const CREST_H = 0.9652; // crest height / width
@@ -159,8 +159,8 @@ const K: Record<ShopArtKind, Draw> = {
 
 /** The product drawn as an SVG string, for innerHTML. Empty for a kind this file does not know. */
 export function productArtSvg(kind: ShopArtKind, color: string, crestMode?: string): string {
-  const draw = K[kind];
-  if (!draw) return '';
+  const draw = Object.hasOwn(K, kind) ? K[kind] : undefined;
+  if (!draw || !/^#[0-9a-f]{6}$/i.test(color)) return '';
   try {
     const body = draw(color, { crest: crestMode }, `${kind}-${color.replace('#', '')}`);
     return `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${body}</svg>`;

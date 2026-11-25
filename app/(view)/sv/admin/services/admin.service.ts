@@ -168,6 +168,52 @@ export interface AdminContribution {
   createdAt: string;
 }
 
+/** A shop product as the OCA admin console edits it (see the API's shopProductService). */
+export interface AdminShopProduct {
+  id: number;
+  slug: string;
+  name: string;
+  price: number;
+  short: string;
+  about: string[];
+  care: string;
+  /** Uploaded photos, the main one first. */
+  images: string[];
+  kind: string;
+  color: string;
+  crest?: "gold";
+  /** A size chart for a product sold in sizes. */
+  chart?: string;
+  unit?: string;
+  soldOut?: boolean;
+  /** False: hidden from the shop. */
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What the product form sends. */
+export interface ShopProductInput {
+  name: string;
+  /** Only read when creating; blank makes one from the name. */
+  slug: string;
+  price: number | string;
+  short: string;
+  about: string[];
+  care: string;
+  images: string[];
+  kind: string;
+  color: string;
+  crest: boolean;
+  /** "" for a one-size product. */
+  chart: string;
+  unit: string;
+  soldOut: boolean;
+  active: boolean;
+  sortOrder: number | string;
+}
+
 /** A shop order: who, what, where to, and its payment and delivery. */
 export interface AdminShopOrder {
   id: number;
@@ -420,6 +466,37 @@ export const adminService = {
     }
     const body = { section: key, kind, name: upload.name };
     return (await adminRequest<{ data: { url: string } }>("/api/sv/admin/media/confirm", { method: "POST", body })).data.url;
+  },
+
+  /** Every shop product, hidden ones too, in shop order. */
+  listShopProducts: async (): Promise<AdminShopProduct[]> => (await adminRequest<{ data: AdminShopProduct[] }>("/api/sv/admin/shop-products")).data,
+  getShopProduct: async (id: number): Promise<AdminShopProduct> =>
+    (await adminRequest<{ data: AdminShopProduct }>(`/api/sv/admin/shop-products/${id}`)).data,
+  createShopProduct: (input: ShopProductInput): Promise<Confirmed<AdminShopProduct>> =>
+    adminRequest("/api/sv/admin/shop-products", { method: "POST", body: input }),
+  updateShopProduct: (id: number, input: ShopProductInput): Promise<Confirmed<AdminShopProduct>> =>
+    adminRequest(`/api/sv/admin/shop-products/${id}`, { method: "PATCH", body: input }),
+  deleteShopProduct: (id: number): Promise<Confirmed<AdminShopProduct>> =>
+    adminRequest(`/api/sv/admin/shop-products/${id}`, { method: "DELETE" }),
+  /**
+   * Uploads a product photo and returns its address. The file goes straight to storage at an
+   * address our API hands out, and the API then checks it. It is kept once the product is saved.
+   */
+  uploadShopProductImage: async (file: File): Promise<string> => {
+    const { data: upload } = await adminRequest<{ data: { uploadUrl: string; name: string; contentType: string } }>(
+      "/api/sv/admin/shop-products/media",
+      { method: "POST", body: { fileName: file.name, contentType: file.type, size: file.size } }
+    );
+    const sent = await fetch(upload.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": upload.contentType, "cache-control": "public, max-age=31536000, immutable", "x-upsert": "false" },
+      body: file,
+    }).catch(() => null);
+    if (!sent?.ok) {
+      const message = "The photo did not upload. Please check your connection and try again.";
+      throw new ApiError(message, sent?.status ?? 0, { images: message });
+    }
+    return (await adminRequest<{ data: { url: string } }>("/api/sv/admin/shop-products/media/confirm", { method: "POST", body: { name: upload.name } })).data.url;
   },
 
   /** Deletes files uploaded for a save that then failed. The server keeps any a saved section uses. */

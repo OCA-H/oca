@@ -20,12 +20,12 @@ import { PaymentSkeleton } from './ShopSkeletons';
 export const PaymentView: React.FC = () => {
   const router = useRouter();
   const contact = useContact();
-  const { ready, cart, direct, buyer, setPending } = useShop();
+  const { products, ready, cart, direct, buyer, setPending } = useShop();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lines = direct ? [direct] : cart;
   const heading = usePageArrival('Payment', ready && lines.length > 0 && Boolean(buyer));
-  const c = calc(lines);
+  const c = calc(lines, products);
 
   // Arrived without an order or an address: back a step.
   useEffect(() => {

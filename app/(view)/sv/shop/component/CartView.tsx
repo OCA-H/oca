@@ -13,10 +13,10 @@ import { CartRowsSkeleton } from './ShopSkeletons';
 
 export const CartView: React.FC = () => {
   const router = useRouter();
-  const { ready, cart, setQty, setSize, removeLine, restoreLine, setDirect, showToast } = useShop();
+  const { products, ready, cart, setQty, setSize, removeLine, restoreLine, setDirect, showToast } = useShop();
   const [chart, setChart] = useState<{ product: ShopProduct; size: string } | null>(null);
   const heading = usePageArrival('Your cart', ready);
-  const c = calc(cart);
+  const c = calc(cart, products);
 
   const remove = (i: number) => {
     const gone = removeLine(i);
