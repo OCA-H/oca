@@ -36,6 +36,7 @@ const PROTECTED_API_ROUTES = [
  */
 const GATEWAY_CALLBACK_ROUTES = [
   "/api/sv/contribution/payment/response",
+  "/api/sv/shop/payment/response",
 ];
 
 /**

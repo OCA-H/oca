@@ -88,6 +88,9 @@ export const ROUTES = {
   ADMIN: '/sv/admin',
   OCA_ADMIN: '/sv/oca-admin',
   CONTRIBUTION_PAYMENT_STATUS: '/sv/contribution/payment-status',
+  SHOP: '/sv/shop',
+  SHOP_CART: '/sv/shop/cart',
+  SHOP_ORDERS: '/sv/shop/orders',
   SV: '/sv',
 
   // External Portal Links

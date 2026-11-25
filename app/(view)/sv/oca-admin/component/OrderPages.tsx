@@ -24,7 +24,7 @@ import type { OaContext } from './oaContext';
 
 const pay = adminContent.payments;
 
-const STATUS_LABEL: Record<string, string> = { paid: 'label-success', pending: 'label-gold', failed: 'label-bad', rejected: 'label-bad', cancelled: 'label-muted' };
+export const STATUS_LABEL: Record<string, string> = { paid: 'label-success', pending: 'label-gold', failed: 'label-bad', rejected: 'label-bad', cancelled: 'label-muted' };
 
 /** What every order in these lists has. */
 interface Order {
@@ -308,7 +308,7 @@ const statusLabel = (value: string) => pay.filters.find((f) => f.value === value
  * The filter icon beside the search: a small menu of payment statuses, each with its count. A dot on
  * the icon shows a status is chosen. Closes on a choice, a click outside, or Esc.
  */
-const StatusFilter: React.FC<{ value: string; onChange: (value: string) => void; summary: PaymentSummary | undefined }> = ({ value, onChange, summary }) => {
+export const StatusFilter: React.FC<{ value: string; onChange: (value: string) => void; summary: PaymentSummary | undefined }> = ({ value, onChange, summary }) => {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -380,7 +380,7 @@ const StatusFilter: React.FC<{ value: string; onChange: (value: string) => void;
 
 /* -------------------------------- dialog -------------------------------- */
 
-const Field: React.FC<{ id: string; label: string; hint: string; error: string | null; children: React.ReactNode }> = ({ id, label, hint, error, children }) => (
+export const Field: React.FC<{ id: string; label: string; hint: string; error: string | null; children: React.ReactNode }> = ({ id, label, hint, error, children }) => (
   <div className="ord-field">
     <label htmlFor={id}>{label}</label>
     {children}
@@ -394,7 +394,7 @@ const Field: React.FC<{ id: string; label: string; hint: string; error: string |
  * The console's modal, but staying open until the server answers, so a wrong reference or a mail
  * error shows inside it (the shell's Dialog closes on OK).
  */
-const OrderDialog: React.FC<{
+export const OrderDialog: React.FC<{
   title: string;
   body: string;
   okLabel: string;

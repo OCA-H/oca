@@ -168,6 +168,55 @@ export interface AdminContribution {
   createdAt: string;
 }
 
+/** A shop order: who, what, where to, and its payment and delivery. */
+export interface AdminShopOrder {
+  id: number;
+  orderId: string;
+  fullName: string;
+  email: string;
+  mobile: string;
+  /** The delivery address on one line. */
+  address: string;
+  /** The address as it goes on the parcel, one line each. */
+  addressLines: string[];
+  items: { slug: string; name: string; size: string | null; unit: string | null; unitPrice: number; quantity: number; lineTotal: number }[];
+  itemCount: number;
+  itemTotal: number;
+  deliveryCharge: number;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  paymentMode: string | null;
+  trackingId: string | null;
+  gatewayMessage: string | null;
+  paidAt: string | null;
+  /** Whether the order confirmation email has gone. */
+  emailSent: boolean;
+  deliveryStatus: "processing" | "shipped" | "delivered" | "cancelled";
+  deliveryNote: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  /** null (none), "processing" (being refunded right now) or "refunded". */
+  refundStatus: string | null;
+  refundAmount: number | null;
+  /** "ccavenue" or "manual". */
+  refundMethod: string | null;
+  refundReference: string | null;
+  refundedAt: string | null;
+  refundedBy: string | null;
+  /** Whether the payment has a CCAvenue reference, so it can be refunded through CCAvenue. */
+  canRefundOnline: boolean;
+  createdAt: string;
+}
+
+/** How a refund is made: through CCAvenue, or recorded as made another way (with its reference). */
+export type ShopRefundMethod = "ccavenue" | "manual";
+
+/** The shop list's totals: payments, and how many paid orders are at each delivery step. */
+export type ShopOrderSummary = PaymentSummary & { toShip: number; shipped: number; delivered: number };
+
 /** How many records are in each payment state, and what the paid ones came to. */
 export interface PaymentSummary {
   all: number;
@@ -313,6 +362,30 @@ export const adminService = {
   /** Closes an unpaid order, with an optional reason. */
   rejectContribution: (orderId: string, reason: string): Promise<Confirmed<AdminContribution>> =>
     adminRequest(`/api/sv/admin/contributions/${encodeURIComponent(orderId)}/reject`, { method: "POST", body: { reason } }),
+
+  /** One page of shop orders, newest first. */
+  listShopOrders: (query: ListQuery): Promise<PagedList<AdminShopOrder, ShopOrderSummary>> => adminRequest(`/api/sv/admin/shop-orders?${listParams(query)}`),
+  /** One shop order, for its page in the console. */
+  getShopOrder: async (orderId: string): Promise<AdminShopOrder> =>
+    (await adminRequest<{ data: AdminShopOrder }>(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}`)).data,
+  /** Marks an unpaid shop order paid; the order confirmation is emailed. */
+  confirmShopOrder: (orderId: string, reference: string): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/confirm`, { method: "POST", body: { reference } }),
+  /** Emails a paid order's confirmation again; the error says why if the mail server refused it. */
+  resendShopOrderEmail: (orderId: string): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/resend-email`, { method: "POST", body: {} }),
+  /** Closes an unpaid order, with an optional reason. */
+  rejectShopOrder: (orderId: string, reason: string): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/reject`, { method: "POST", body: { reason } }),
+  /** Cancels a paid order that is not delivered; `refund` "none" leaves the payment as it is. */
+  cancelShopOrder: (orderId: string, body: { reason: string; refund: ShopRefundMethod | "none"; reference: string }): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST", body }),
+  /** Refunds a paid order in full, once. */
+  refundShopOrder: (orderId: string, body: { method: ShopRefundMethod; reference: string }): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/refund`, { method: "POST", body }),
+  /** Moves a paid order to processing, shipped or delivered, with an optional note (courier, tracking number). */
+  updateShopDelivery: (orderId: string, deliveryStatus: Exclude<AdminShopOrder["deliveryStatus"], "cancelled">, deliveryNote: string): Promise<Confirmed<AdminShopOrder>> =>
+    adminRequest(`/api/sv/admin/shop-orders/${encodeURIComponent(orderId)}/delivery`, { method: "POST", body: { deliveryStatus, deliveryNote } }),
 
   listFunds: async (): Promise<AdminFund[]> => (await adminRequest<{ data: AdminFund[] }>("/api/sv/admin/contribution-funds")).data,
 

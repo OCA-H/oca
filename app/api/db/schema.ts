@@ -7,3 +7,4 @@ export * from "../(features)/(pview)/auth/schema";
 export * from "../(features)/(pview)/membership/schema";
 export * from "../(features)/sv/contribution/schema";
 export * from "../(features)/(pview)/site/schema/siteContentSchema";
+export * from "../(features)/sv/shop/schema";

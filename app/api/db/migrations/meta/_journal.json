@@ -113,6 +113,20 @@
       "when": 1795161565371,
       "tag": "0015_super_admin_role",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795598204807,
+      "tag": "0016_shop_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795600444576,
+      "tag": "0017_shop_order_refunds",
+      "breakpoints": true
     }
   ]
 }

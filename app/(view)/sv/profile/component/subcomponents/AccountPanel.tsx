@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
+import { ROUTES } from '@/app/(view)/common/helper/routes';
 import { CustomDropdown } from '@/app/(view)/common/component/CustomDropdown';
 import { DatePicker } from '@/app/(view)/common/component/DatePicker';
 import { PhoneInput } from '@/app/(view)/common/component/PhoneInput';
@@ -229,6 +231,24 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({ profile, hidden, onB
           </button>
         </div>
       </form>
+
+      {/* The member's shop orders, so tracking one is a click away from their details. */}
+      <div className="mp-acc-orders" aria-labelledby="mp-acc-orders-t">
+        <h3 id="mp-acc-orders-t">{account.orders.title}</h3>
+        <p>{account.orders.lead}</p>
+        <div className="mp-tiles">
+          <Link className="mp-tile" href={ROUTES.SHOP_ORDERS}>
+            <span className="mp-tile-ico">
+              <ProfileIcon name="box" />
+            </span>
+            <span className="mp-tile-t">My Orders</span>
+            <span className="mp-tile-d">Every shop order you have placed, and where each one has got to.</span>
+            <span className="mp-tile-act">
+              View orders <ProfileIcon name="go" />
+            </span>
+          </Link>
+        </div>
+      </div>
 
       {isDiscardOpen && <DiscardDialog onCancel={closeDiscard} onConfirm={confirmDiscard} />}
     </section>

@@ -25,6 +25,8 @@ export type ProfileIcon =
   | "people"
   | "briefcase"
   | "rupee"
+  | "bag"
+  | "box"
   | "chat"
   | "lock"
   | "logout"
@@ -69,6 +71,13 @@ export const profileContent = {
       ],
     },
     {
+      group: "OCA Shop",
+      items: [
+        { label: "Shop", icon: "bag", href: ROUTES.SHOP },
+        { label: "My Orders", icon: "box", href: ROUTES.SHOP_ORDERS },
+      ],
+    },
+    {
       group: "Give & support",
       items: [
         { label: "Contribute", icon: "rupee", soon: true },
@@ -98,6 +107,8 @@ export const profileContent = {
       { label: "Internship Program List", icon: "briefcase", tone: "blue", desc: "Short placements with Columban-run firms.", action: "Browse placements", soon: true },
       { label: "Contribute", icon: "rupee", tone: "gold", desc: "Back the School and your fellow Columbans.", action: "Contribute", soon: true },
       { label: "Suggestion Box", icon: "chat", panel: "suggest", tone: "gold", desc: "Tell the Secretariat what to improve.", action: "Share an idea", soon: true },
+      { label: "OCA Shop", icon: "bag", href: ROUTES.SHOP, tone: "gold", desc: "Polos, tees, mugs and more, with the crest.", action: "Visit the shop" },
+      { label: "My Orders", icon: "box", href: ROUTES.SHOP_ORDERS, desc: "Follow your shop orders from payment to your door.", action: "View orders" },
       { label: "Change Password", icon: "lock", panel: "password", tone: "slate", desc: "Keep your member login secure.", action: "Change password" },
     ] as ProfileTile[],
   },
@@ -150,6 +161,10 @@ export const profileContent = {
     title: "My Account",
     lead: "Keep your details up to date so batchmates and the Secretariat can reach you.",
     success: "Your details have been saved.",
+    orders: {
+      title: "Your shop orders",
+      lead: "Follow your orders from payment to your door, and look back at what you have bought.",
+    },
     successNote: "Thank you for keeping them current.",
     batchHint: "The year you passed out of St. Columba’s.",
     lockedHint: {

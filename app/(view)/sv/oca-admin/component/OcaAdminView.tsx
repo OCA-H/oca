@@ -17,6 +17,7 @@ import {
 } from './MemberPages';
 import { BirthdaysPage, DashboardPage, DonorPassPage, ExportDataPage } from './OtherPages';
 import { ContributionsPage, DinnerBookingsPage, GolfBookingsPage, MembershipsPage } from './OrderPages';
+import { ShopOrdersPage } from './ShopOrderPages';
 import '../ocaAdmin.css';
 
 /** The menu: the old portal's items, in its order, with group captions. */
@@ -32,6 +33,7 @@ const NAV: { route: string; label: string; icon: OaIconName; group?: string }[] 
   { route: 'dinner-bookings', label: 'Dinner Bookings', icon: 'ticket' },
   { route: 'golf-bookings', label: 'Golf Bookings', icon: 'ticket' },
   { route: 'contributions', label: 'Contributions', icon: 'rupee' },
+  { route: 'shop-orders', label: 'Shop Orders', icon: 'bag' },
   { route: 'delete-account', label: 'Delete Account', icon: 'trash', group: 'Tools' },
   { route: 'duplicate-account', label: 'Duplicate Account', icon: 'copy' },
   { route: 'export-data', label: 'Export Data', icon: 'download' },
@@ -72,6 +74,72 @@ const initials = (name: string) =>
     .slice(0, 2)
     .join('')
     .toUpperCase() || 'OA';
+
+/**
+ * The signed-in admin in the header: their initials and name, opening a menu with the way out of the
+ * console (the website, their profile, the Super Admin panel for super admins) and Logout. Closes on
+ * a choice, a click outside, or Escape.
+ */
+const UserMenu: React.FC<{ name: string; isSuper: boolean; leaving: boolean; onSignOut: () => void }> = ({ name, isSuper, leaving, onSignOut }) => {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className={`umenu${open ? ' is-open' : ''}`} ref={root}>
+      <button ref={button} type="button" className="umenu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="avatar" aria-hidden="true">
+          {initials(name)}
+        </span>
+        <span className="nm">{name}</span>
+        <svg className="umenu-car" viewBox="0 0 12 8" fill="none" aria-hidden="true">
+          <path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="umenu-pop" role="menu" aria-label="Account">
+          <div className="umenu-who">
+            <b>{name}</b>
+            <small>{isSuper ? 'Super admin' : 'Admin'}</small>
+          </div>
+          <a role="menuitem" href={ROUTES.HOME} onClick={() => setOpen(false)}>
+            Website
+          </a>
+          <a role="menuitem" href={ROUTES.PROFILE} onClick={() => setOpen(false)}>
+            My Profile
+          </a>
+          {isSuper && (
+            <a role="menuitem" href={ROUTES.ADMIN} onClick={() => setOpen(false)}>
+              Super Admin Profile
+            </a>
+          )}
+          <button role="menuitem" type="button" className="umenu-out" onClick={onSignOut} disabled={leaving}>
+            {leaving ? 'Signing out…' : 'Logout'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const OcaAdminView: React.FC = () => {
   const [me, setMe] = useState<StaffUser | null>(null);
@@ -253,22 +321,13 @@ export const OcaAdminView: React.FC = () => {
         {me && <span className={`badge-admin${isSuper ? ' is-super' : ''}`}>{isSuper ? 'Super admin' : 'Admin'}</span>}
       </div>
       <div className="hdr-r">
-        <nav className="hdr-links" aria-label="Elsewhere">
-          <a href={ROUTES.HOME}>Website</a>
-          <a href={ROUTES.PROFILE}>My Profile</a>
-          {isSuper && <a href={ROUTES.ADMIN}>Super Admin Profile</a>}
-        </nav>
-        {me && (
-          <div className="who">
-            <span className="avatar" aria-hidden="true">
-              {initials(me.fullName)}
-            </span>
-            <span className="nm">{me.fullName}</span>
-          </div>
+        {me ? (
+          <UserMenu name={me.fullName} isSuper={isSuper} leaving={leaving} onSignOut={signOut} />
+        ) : (
+          <button type="button" className="btn btn-default btn-sm" onClick={signOut} disabled={leaving}>
+            {leaving ? 'Signing out…' : 'Logout'}
+          </button>
         )}
-        <button type="button" className="btn btn-default btn-sm" onClick={signOut} disabled={leaving}>
-          {leaving ? 'Signing out…' : 'Logout'}
-        </button>
       </div>
     </header>
   );
@@ -347,6 +406,8 @@ export const OcaAdminView: React.FC = () => {
         return <GolfBookingsPage ctx={ctx} />;
       case 'contributions':
         return <ContributionsPage ctx={ctx} />;
+      case 'shop-orders':
+        return <ShopOrdersPage ctx={ctx} />;
       case 'export-data':
         return <ExportDataPage ctx={ctx} />;
       case 'birthdays':

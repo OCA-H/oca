@@ -141,6 +141,41 @@ export class CcAvenue {
   }
 
   /**
+   * Refunds a captured payment through CCAvenue's Refund API (refundOrder), server to server.
+   * `referenceNo` is CCAvenue's reference for the payment (tracking_id); `refundRef` our own unique
+   * reference for this refund (up to 30 letters and digits). Throws with CCAvenue's reason when it
+   * refuses, so a refund is only recorded once CCAvenue has accepted it.
+   */
+  static async refund(referenceNo: string, amount: number, refundRef: string): Promise<{ raw: Record<string, string> }> {
+    const { accessCode, workingKey, statusApiUrl } = this.config;
+    const body = new URLSearchParams({
+      enc_request: this.encrypt(JSON.stringify({ reference_no: referenceNo, refund_amount: amount.toFixed(2), refund_ref_no: refundRef }), workingKey),
+      access_code: accessCode,
+      command: "refundOrder",
+      request_type: "JSON",
+      response_type: "JSON",
+      version: "1.1",
+    });
+    const response = await fetch(statusApiUrl, { method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new HttpError(502, `CCAvenue could not be reached for the refund (HTTP ${response.status}). Nothing was refunded; please try again.`);
+
+    // "status=0&enc_response=<hex>" when CCAvenue read the request; status=1 carries a plain-text error.
+    const reply = new URLSearchParams((await response.text()).trim());
+    const encResponse = (reply.get("enc_response") ?? "").trim();
+    if (reply.get("status") !== "0") {
+      throw new HttpError(502, `CCAvenue refused the refund: ${encResponse || "no reason given"}.`);
+    }
+    const parsed = JSON.parse(this.decrypt(encResponse, workingKey)) as Record<string, unknown>;
+    const result = (parsed.Refund_Order_Result ?? parsed) as Record<string, unknown>;
+    const raw = Object.fromEntries(Object.entries(result).map(([key, value]) => [key, value == null ? "" : String(value)]));
+    // refund_status 0 is accepted; anything else comes with a reason.
+    if (raw.refund_status !== "0") {
+      throw new HttpError(502, `CCAvenue refused the refund: ${raw.reason || raw.error_desc || "no reason given"}.`);
+    }
+    return { raw };
+  }
+
+  /**
    * Asks CCAvenue for an order's latest result. Null when CCAvenue has no transaction for it (the
    * member never reached the payment page); throws when CCAvenue cannot be asked, so a failed
    * lookup is never taken to mean an unpaid order.

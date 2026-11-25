@@ -6,9 +6,12 @@ import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/app/(view)/common/helper/routes';
 import { useAuth } from '@/app/(view)/common/helper/useAuth';
 import { rememberHeaderAuthWidth } from '@/app/(view)/common/helper/headerAuthWidth';
+import { useCartBadge } from '@/app/(view)/common/helper/cartBadge';
 
 interface HeaderProps {
   activeRoute?: string;
+  /** Extra controls before the menu button, e.g. the shop's cart on shop pages. */
+  actions?: React.ReactNode;
 }
 
 const NAV_MAP: Record<string, string> = {
@@ -40,10 +43,20 @@ const NAV_MAP: Record<string, string> = {
   'internships': 'connect',
   'newsletters': 'connect',
   'remembrance': 'connect',
+  'shop': 'shop',
 };
 
 const Chevron = () => (
   <svg viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6" /></svg>
+);
+
+/** A shopping cart: the members' cart link in the header. */
+const CartIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M2 3h2.6l2.3 11.4a1.8 1.8 0 0 0 1.8 1.5h8.9a1.8 1.8 0 0 0 1.8-1.4L21 7H5.4" />
+    <circle cx="9.5" cy="20" r="1.4" />
+    <circle cx="17.5" cy="20" r="1.4" />
+  </svg>
 );
 
 interface MobileGroupProps {
@@ -66,11 +79,12 @@ const MobileGroup: React.FC<MobileGroupProps> = ({ label, open, onToggle, childr
   </div>
 );
 
-export const Header: React.FC<HeaderProps> = ({ activeRoute }) => {
+export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading, user, signOut } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const activeNav = activeRoute ? NAV_MAP[activeRoute] : undefined;
+  const cart = useCartBadge(user?.id ?? null);
   const [openGroup, setOpenGroup] = useState<string | null>(activeNav ?? null);
   // Only shows the link; /sv/admin and its APIs check the role themselves.
   const isAdmin = user?.role === 'super_admin';
@@ -184,6 +198,20 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute }) => {
                 <Link href={ROUTES.REMEMBRANCE} onClick={() => handleLinkClick(ROUTES.REMEMBRANCE)}>Remembrance</Link>
               </div>
             </div>
+            {/* The shop is for members: signed-out visitors are not shown it. */}
+            {isAuthenticated && (
+              <div className="nav-item">
+                <Link
+                  className={`nav-link ${activeNav === 'shop' ? 'active' : ''}`}
+                  data-nav="shop"
+                  href={ROUTES.SHOP}
+                  aria-current={activeNav === 'shop' ? 'page' : undefined}
+                  onClick={() => handleLinkClick(ROUTES.SHOP)}
+                >
+                  Shop
+                </Link>
+              </div>
+            )}
             {/* <div className="nav-item">
               <span className="nav-link" data-nav="membership">Membership <svg viewBox="0 0 12 8" fill="none"><path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6"/></svg></span>
               <div className="dropdown">
@@ -203,6 +231,24 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute }) => {
               take. When the check answers, the placeholder fades out as the buttons fade in, so
               nothing blinks and the menu beside it does not move.
             */}
+            {actions}
+            {/* The cart, for members, with its count. Items added anywhere fly into it (see flyToCart). */}
+            {isAuthenticated && (
+              <Link
+                className="hdr-ic"
+                href={ROUTES.SHOP_CART}
+                data-cart-target=""
+                aria-label={cart.count ? `Your cart, ${cart.count} item${cart.count === 1 ? '' : 's'}` : 'Your cart, empty'}
+                title="Your cart"
+                onClick={() => handleLinkClick(ROUTES.SHOP_CART)}
+              >
+                <CartIcon />
+                {/* Keyed by the bump, so each addition starts the bounce again. */}
+                <span key={cart.bump} className={`hdr-badge${cart.bump ? ' bump' : ''}`} hidden={!cart.count}>
+                  {cart.count}
+                </span>
+              </Link>
+            )}
             <div className={`hdr-auth${revealAuth ? ' hdr-auth--reveal' : ''}`} aria-busy={isAuthLoading}>
               <div className="hdr-auth-sizer" aria-hidden="true">
                 <span className="btn btn-gold btn-sm">Contribute</span>
@@ -335,6 +381,15 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute }) => {
             <Link className="sub" href={ROUTES.NEWSLETTERS} onClick={() => handleLinkClick(ROUTES.NEWSLETTERS)}>Newsletters</Link>
             <Link className="sub" href={ROUTES.REMEMBRANCE} onClick={() => handleLinkClick(ROUTES.REMEMBRANCE)}>Remembrance</Link>
           </MobileGroup>
+
+          {/* The shop is for members: signed-out visitors are not shown it. */}
+          {isAuthenticated && (
+            <MobileGroup label="OCA Shop" open={openGroup === 'shop'} onToggle={() => toggleGroup('shop')}>
+              <Link className="sub" href={ROUTES.SHOP} onClick={() => handleLinkClick(ROUTES.SHOP)}>Shop</Link>
+              <Link className="sub" href={ROUTES.SHOP_CART} onClick={() => handleLinkClick(ROUTES.SHOP_CART)}>Your cart</Link>
+              <Link className="sub" href={ROUTES.SHOP_ORDERS} onClick={() => handleLinkClick(ROUTES.SHOP_ORDERS)}>My orders</Link>
+            </MobileGroup>
+          )}
 
           {/* A signed-in member has no membership to apply for and no sign-in to do. */}
           {!isAuthenticated && (
