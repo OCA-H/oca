@@ -5,7 +5,7 @@ import { MailtoLink } from '@/app/(view)/common/component/ContactLinks';
 import type { BatchmatesContent } from '@/app/api/(features)/(pview)/site/schema/pageSections';
 import { findBatchmatesContent as text } from '../content';
 import { findBatchmatesHelper } from '../helper';
-import { BatchmateSearchForm } from './subcomponents';
+import { AsideSearchLinks, BatchmateSearchForm, HeroSearchActions } from './subcomponents';
 
 export const FindBatchmatesView: React.FC<{ content: BatchmatesContent }> = ({ content }) => (
   <>
@@ -13,16 +13,7 @@ export const FindBatchmatesView: React.FC<{ content: BatchmatesContent }> = ({ c
 
     <PageHero
       content={content}
-      actions={
-        <>
-          <Link className="btn btn-primary" href={text.signInToSearch.href}>
-            {text.signInToSearch.label}
-          </Link>
-          <Link className="btn btn-secondary" href={text.becomeMember.href}>
-            {text.becomeMember.label}
-          </Link>
-        </>
-      }
+      actions={<HeroSearchActions />}
     />
 
     <section className="content-section">
@@ -49,12 +40,9 @@ export const FindBatchmatesView: React.FC<{ content: BatchmatesContent }> = ({ c
             {content.searchEyebrow && <span className="eyebrow">{content.searchEyebrow}</span>}
             <h2>{content.searchTitle}</h2>
             {content.searchText && <p>{content.searchText}</p>}
-            <div className="aside-links">
-              <Link href={text.signInToSearch.href}>{text.signInToSearch.label}</Link>
-              <Link href={text.becomeMember.href}>{text.becomeMember.label}</Link>
-            </div>
+            <AsideSearchLinks />
           </div>
-          <div className="form-panel-lg">
+          <div className="form-panel-lg fy-panel">
             <BatchmateSearchForm />
           </div>
         </div>
