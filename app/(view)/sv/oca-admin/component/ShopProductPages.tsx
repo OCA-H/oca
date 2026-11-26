@@ -556,6 +556,11 @@ const ProductForm: React.FC<{ ctx: OaContext; product: AdminShopProduct | null }
             }}
           />
         </div>
+        {v.images.length > MAX_PRODUCT_IMAGES && !errors.images && (
+          <p className="ferr" role="alert">
+            This product has {v.images.length} photos; the shop shows {MAX_PRODUCT_IMAGES} at most. Please remove {v.images.length - MAX_PRODUCT_IMAGES} before saving.
+          </p>
+        )}
         {err('images')}
       </div>
 

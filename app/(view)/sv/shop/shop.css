@@ -548,12 +548,31 @@
 @media (max-width:720px){ .sp-pdp-art{aspect-ratio:4 / 3;} }
 
 /* ---------- product photos (uploaded in the OCA admin console) ---------- */
-.sp-stage:has(> .sp-photo), .sp-thumb:has(> .sp-photo){padding:0; overflow:hidden; background:#fff;}
-.sp-photo{display:block; width:100%; height:100%; object-fit:cover;}
+/* A photo fills its frame edge to edge: pinned to all four sides, so no strip of the frame shows above or below it. */
+.sp-stage:has(> .sp-photo), .sp-thumb:has(> .sp-photo){position:relative; padding:0; overflow:hidden; background:#fff;}
+.sp-photo{position:absolute; inset:0; display:block; width:100%; height:100%; margin:0; object-fit:cover;}
 .sp-card.is-so .sp-stage .sp-photo{opacity:.45;}
 .sp-gallery{display:flex; flex-direction:column; gap:12px; min-width:0;}
-.sp-gthumbs{display:flex; flex-wrap:wrap; gap:10px;}
-.sp-gthumb{width:72px; height:72px; padding:0; border:1px solid var(--border); border-radius:var(--radius-m); overflow:hidden; background:#fff; cursor:pointer;}
+/* The main photo, with its arrows and counter laid over it. */
+/* The carousel: the slides sit side by side in a strip that scrolls sideways and snaps to each photo. */
+.sp-viewer{position:relative; border:1px solid var(--border); border-radius:var(--radius-m); overflow:hidden; background:#fff;}
+.sp-track{display:flex; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scroll-behavior:smooth; overscroll-behavior-x:contain; scrollbar-width:none; -webkit-overflow-scrolling:touch;}
+.sp-track::-webkit-scrollbar{display:none;}
+.sp-track:focus-visible{outline:3px solid var(--brand); outline-offset:-3px;}
+.sp-pdp .sp-viewer .sp-slide{flex:0 0 100%; scroll-snap-align:start; scroll-snap-stop:always; border:0; border-radius:0;}
+/* Dots under the photo on phones, where the counter and thumbnails are small. */
+.sp-gdots{display:none; position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; gap:6px; padding:5px 8px; border-radius:100px; background:rgba(16,24,20,.38); pointer-events:none;}
+.sp-gdots span{width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.55); transition:width .2s, background .2s;}
+.sp-gdots span.on{width:18px; border-radius:100px; background:#fff;}
+.sp-gcount{position:absolute; right:12px; bottom:12px; z-index:2; padding:4px 11px; border-radius:100px; background:rgba(16,24,20,.62); color:#fff; font-size:12.5px; font-weight:600; letter-spacing:.02em; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); pointer-events:none;}
+/* Thumbnails: always five equal columns, exactly the main photo's width; fewer photos leave the rest of the row empty. */
+.sp-gthumbs{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px;}
+.sp-gthumb{aspect-ratio:1/1; width:100%; padding:0; border:1px solid var(--border); border-radius:var(--radius-m); overflow:hidden; background:#fff; cursor:pointer; opacity:.72; transition:opacity .15s, box-shadow .15s, border-color .15s;}
+.sp-gthumb:hover{opacity:1;}
 .sp-gthumb img{display:block; width:100%; height:100%; object-fit:cover;}
-.sp-gthumb.on{border-color:var(--brand); box-shadow:0 0 0 2px var(--brand);}
+.sp-gthumb.on{opacity:1; border-color:var(--brand); box-shadow:0 0 0 2px var(--brand);}
 .sp-gthumb:focus-visible{outline:3px solid var(--brand); outline-offset:2px;}
+/* Touch screens have no hover: the arrows always show, smaller; thumbnails sit closer. */
+@media (max-width:720px){ .sp-gthumbs{gap:8px;} .sp-gcount{right:10px; bottom:10px;} }
+@media (max-width:720px){ .sp-gdots{display:flex;} .sp-gcount{display:none;} }
+@media (prefers-reduced-motion:reduce){ .sp-gthumb, .sp-gdots span{transition:none;} .sp-track{scroll-behavior:auto;} }

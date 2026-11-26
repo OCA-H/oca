@@ -97,7 +97,7 @@ export type SizeChartName = keyof typeof SIZE_CHARTS;
 export const SIZE_CHART_NAMES = Object.keys(SIZE_CHARTS) as SizeChartName[];
 
 /** The most photos one product can have. */
-export const MAX_PRODUCT_IMAGES = 8;
+export const MAX_PRODUCT_IMAGES = 5;
 
 export interface ShopProduct {
   slug: string;

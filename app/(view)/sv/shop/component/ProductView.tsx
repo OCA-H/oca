@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { flyToCart } from '@/app/(view)/common/helper/cartBadge';
 import { SHOP_SETTINGS, SHOP_SIZES, SIZE_CHARTS, hasSizes, type ShopProduct } from '@/app/api/(features)/sv/shop/catalog/shopCatalog';
@@ -10,6 +10,138 @@ import { SHOP_ROUTES } from '../content/shop.content';
 import { DeliveryNote, ProductArt, ShopCrumb, usePageArrival } from './ShopParts';
 import { SizeChartDialog } from './SizeChartDialog';
 
+/** How long each photo shows before the carousel slides on by itself. */
+const AUTO_SLIDE_MS = 4000;
+
+/**
+ * The product's photos as a carousel that slides on by itself every few seconds, looping. It pauses
+ * while the pointer is over it, while it has focus, while a finger is on it and while the tab is
+ * hidden, and stops for good once the member picks a photo (swipe, thumbnail or keys). It never
+ * moves on its own for people who ask their device for reduced motion. Sliding is the browser's own
+ * scroll snapping, so a swipe follows the finger. A product with one photo or none shows it plainly.
+ */
+const ProductGallery: React.FC<{ product: ShopProduct; stageRef: React.RefObject<HTMLDivElement | null> }> = ({ product: p, stageRef }) => {
+  const [photo, setPhoto] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  /** True while the carousel is sliding itself, so that scroll is not taken for a swipe. */
+  const autoMoving = useRef(false);
+  const count = p.images.length;
+
+  useEffect(() => {
+    if (count < 2 || held || stopped) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => {
+      const el = track.current;
+      if (!el || document.hidden) return;
+      const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % count;
+      autoMoving.current = true;
+      el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
+      setPhoto(next);
+      setTimeout(() => (autoMoving.current = false), 900);
+    }, AUTO_SLIDE_MS);
+    return () => clearInterval(timer);
+  }, [count, held, stopped]);
+
+  if (count < 2) {
+    return (
+      <div className="sp-gallery">
+        <div className="sp-stage" role="img" aria-label={p.name} ref={stageRef}>
+          <ProductArt product={p} />
+        </div>
+      </div>
+    );
+  }
+
+  /** Slides to photo `i` (wrapping round at either end), chosen by the member: the auto slide stops. */
+  const go = (i: number) => {
+    const el = track.current;
+    if (!el) return;
+    setStopped(true);
+    const next = (i + count) % count;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: next * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    setPhoto(next);
+  };
+
+  /** Keeps the counter and thumbnails on the photo in view while it is swiped. */
+  const onScroll = () => {
+    const el = track.current;
+    if (!el || !el.clientWidth) return;
+    const i = Math.min(count - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+    if (i !== photo && !autoMoving.current) setPhoto(i);
+  };
+
+  return (
+    <div className="sp-gallery">
+      <div
+        className="sp-viewer"
+        aria-roledescription="carousel"
+        aria-label={`${p.name} photos`}
+        onMouseEnter={() => setHeld(true)}
+        onMouseLeave={() => setHeld(false)}
+        onFocus={() => setHeld(true)}
+        onBlur={() => setHeld(false)}
+        // A finger on the photo is a swipe: the member has taken over.
+        onTouchStart={() => setStopped(true)}
+      >
+        <div
+          className="sp-track"
+          ref={track}
+          tabIndex={0}
+          onScroll={onScroll}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              go(photo + (e.key === 'ArrowRight' ? 1 : -1));
+            }
+          }}
+        >
+          {p.images.map((src, i) => (
+            <div
+              key={src}
+              className="sp-stage sp-slide"
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`Photo ${i + 1} of ${count}`}
+              aria-hidden={i !== photo}
+              // "Add to cart" flies the photo in view into the header's cart.
+              ref={i === photo ? stageRef : undefined}
+            >
+              <ProductArt product={p} image={src} />
+            </div>
+          ))}
+        </div>
+        {/* Announced only when the member moves it, not on every automatic slide. */}
+        <span className="sp-gcount" aria-live={stopped ? 'polite' : 'off'}>
+          {photo + 1} / {count}
+        </span>
+        <span className="sp-gdots" aria-hidden="true">
+          {p.images.map((src, i) => (
+            <span key={src} className={i === photo ? 'on' : undefined} />
+          ))}
+        </span>
+      </div>
+      <div className="sp-gthumbs" role="group" aria-label="Choose a photo">
+        {p.images.map((src, i) => (
+          <button
+            type="button"
+            key={src}
+            className={`sp-gthumb${i === photo ? ' on' : ''}`}
+            aria-label={`Show photo ${i + 1} of ${count}`}
+            aria-pressed={i === photo}
+            onClick={() => go(i)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="" loading="lazy" decoding="async" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const ProductView: React.FC<{ product: ShopProduct }> = ({ product: p }) => {
   const router = useRouter();
   const { ready, addLine, setDirect } = useShop();
@@ -18,7 +150,6 @@ export const ProductView: React.FC<{ product: ShopProduct }> = ({ product: p }) 
   const [sizeError, setSizeError] = useState(false);
   const [added, setAdded] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
-  const [photo, setPhoto] = useState(0);
   const sizesRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const heading = usePageArrival(p.name);
@@ -51,28 +182,7 @@ export const ProductView: React.FC<{ product: ShopProduct }> = ({ product: p }) 
       <section className="sp-sec tight">
         <div className="wrap">
           <div className="sp-pdp">
-            <div className="sp-gallery">
-              <div className="sp-stage" role="img" aria-label={p.images.length > 1 ? `${p.name}, photo ${photo + 1} of ${p.images.length}` : p.name} ref={stageRef}>
-                <ProductArt product={p} image={p.images[photo]} />
-              </div>
-              {p.images.length > 1 && (
-                <div className="sp-gthumbs" role="group" aria-label="Photos">
-                  {p.images.map((src, i) => (
-                    <button
-                      type="button"
-                      key={src}
-                      className={`sp-gthumb${i === photo ? ' on' : ''}`}
-                      aria-label={`Show photo ${i + 1}`}
-                      aria-pressed={i === photo}
-                      onClick={() => setPhoto(i)}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt="" loading="lazy" decoding="async" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <ProductGallery product={p} stageRef={stageRef} />
             <div>
               <h1 ref={heading} tabIndex={-1}>
                 {p.name}

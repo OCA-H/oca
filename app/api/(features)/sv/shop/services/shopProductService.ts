@@ -65,7 +65,8 @@ export const toShopProduct = (row: ShopProductRow): ShopProduct => ({
   short: row.short,
   about: row.about ?? [],
   care: row.care,
-  images: row.images ?? [],
+  // Never more than the limit in the shop, even for a product saved before the limit was lowered.
+  images: (row.images ?? []).slice(0, MAX_PRODUCT_IMAGES),
 });
 
 /** A product as the admin console edits it. */
@@ -81,6 +82,8 @@ export const toAdminShopProduct = (row: ShopProductRow): AdminShopProduct => ({
   ...toShopProduct(row),
   // Keep the unit even on a sized product, so switching the chart off in the form brings it back.
   unit: row.unit ?? undefined,
+  // Every saved photo, even past the limit, so the console can show them and ask for some to go.
+  images: row.images ?? [],
   id: row.id,
   active: row.active,
   sortOrder: row.sortOrder,

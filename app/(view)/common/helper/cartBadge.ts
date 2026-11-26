@@ -91,8 +91,8 @@ export function flyToCart(source: Element | null): Promise<void> {
   const ghost = document.createElement('div');
   ghost.className = 'cart-fly';
   ghost.setAttribute('aria-hidden', 'true');
-  // The product picture when there is one (an <svg> drawn by the shop), else a plain dot.
-  const art = source.querySelector('svg');
+  // The product picture when there is one (its photo, or the <svg> drawing), else a plain dot.
+  const art = source.querySelector('img, svg');
   if (art) ghost.appendChild(art.cloneNode(true));
   Object.assign(ghost.style, { left: `${startX}px`, top: `${startY}px`, width: `${size}px`, height: `${size}px` });
   document.body.appendChild(ghost);

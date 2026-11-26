@@ -131,9 +131,16 @@
   will-change: transform, opacity;
 }
 
-.cart-fly svg {
+.cart-fly svg,
+.cart-fly img {
   width: 100%;
   height: 100%;
+}
+
+.cart-fly img {
+  display: block;
+  object-fit: cover;
+  border-radius: 12px;
 }
 
 .cart-fly:empty::after {
