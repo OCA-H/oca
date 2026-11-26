@@ -1,11 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { DiscardDialog } from '@/app/(view)/sv/profile/component/subcomponents/DiscardDialog';
 import { adminContent, type AdminPanel } from '../../content';
 import { useSectionEditor } from '../../handler';
 import { adminHelper, type EditorItem } from '../../helper';
-import type { ListSpec, SectionSpec, SectionSummary } from '../../services';
+import type { ListSpec, SectionApiBase, SectionSpec, SectionSummary } from '../../services';
 import { AdminIcon } from './AdminIcon';
 import { AdminPanelLink } from './AdminPanelLink';
 import { FieldInput } from './FieldInput';
@@ -16,8 +16,13 @@ import { PhotoGridEditor } from './PhotoGridEditor';
 interface SectionEditorPanelProps {
   spec: SectionSpec;
   isActive: boolean;
-  onBack: (panel: AdminPanel) => void;
+  /** Shows the "Dashboard" link back; left out where the page has its own way back (the OCA admin console). */
+  onBack?: (panel: AdminPanel) => void;
   onSaved: (summary: SectionSummary) => void;
+  /** Whose API loads and saves the section; the Super Admin panel's by default. */
+  apiBase?: SectionApiBase;
+  /** Told whenever the form gains or loses unsaved changes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -25,10 +30,11 @@ interface SectionEditorPanelProps {
  * A list with `inBlock` is drawn at the end of the block of fields with that heading, so a long page
  * reads in the order it appears on the site; a "grid" list is a grid of photo tiles.
  */
-export const SectionEditorPanel: React.FC<SectionEditorPanelProps> = ({ spec, isActive, onBack, onSaved }) => {
+export const SectionEditorPanel: React.FC<SectionEditorPanelProps> = ({ spec, isActive, onBack, onSaved, apiBase, onDirtyChange }) => {
   const { editor: text } = adminContent;
-  const editor = useSectionEditor(spec, isActive, onSaved);
+  const editor = useSectionEditor(spec, isActive, onSaved, apiBase);
   const { form, meta, fieldErrors } = editor;
+  useEffect(() => onDirtyChange?.(editor.isDirty), [editor.isDirty, onDirtyChange]);
   const headingId = `ad-t-${spec.key.replace(/\./g, '-')}`;
   const blocks = adminHelper.fieldBlocks(spec.fields, text.sectionText);
   const lists = form ? spec.lists.filter((list) => adminHelper.shows(list.showWhen, form)) : [];
@@ -40,10 +46,12 @@ export const SectionEditorPanel: React.FC<SectionEditorPanelProps> = ({ spec, is
 
   return (
     <section className="mp-panel" data-admin-panel={spec.key} aria-labelledby={headingId} hidden={!isActive}>
-      <AdminPanelLink className="mp-back" panel="dashboard" onShow={onBack}>
-        <AdminIcon name="back" />
-        Dashboard
-      </AdminPanelLink>
+      {onBack && (
+        <AdminPanelLink className="mp-back" panel="dashboard" onShow={onBack}>
+          <AdminIcon name="back" />
+          Dashboard
+        </AdminPanelLink>
+      )}
       <div className="mp-head ad-head">
         <div>
           <h2 id={headingId} tabIndex={-1}>

@@ -19,6 +19,7 @@ import { BirthdaysPage, DashboardPage, DonorPassPage, ExportDataPage } from './O
 import { ContributionsPage, DinnerBookingsPage, GolfBookingsPage, MembershipsPage } from './OrderPages';
 import { ShopOrdersPage } from './ShopOrderPages';
 import { ShopProductsPage } from './ShopProductPages';
+import { GalleryPage, HangoutPage /* , NewsNoticesPage */ } from './ContentPages';
 import '../ocaAdmin.css';
 
 /** The menu: the old portal's items, in its order, with group captions. */
@@ -36,6 +37,10 @@ const NAV: { route: string; label: string; icon: OaIconName; group?: string }[] 
   { route: 'contributions', label: 'Contributions', icon: 'rupee' },
   { route: 'shop-orders', label: 'Shop Orders', icon: 'bag' },
   { route: 'shop-products', label: 'Shop Products', icon: 'tag', group: 'Shop' },
+  // News & Notices is not needed for now; uncomment it (and its case below) to bring it back.
+  // { route: 'news-notices', label: 'News & Notices', icon: 'megaphone', group: 'Website' },
+  { route: 'hangout', label: 'OCA Hangout', icon: 'camera', group: 'Website' },
+  { route: 'gallery', label: 'Our Gallery', icon: 'image' },
   { route: 'delete-account', label: 'Delete Account', icon: 'trash', group: 'Tools' },
   { route: 'duplicate-account', label: 'Duplicate Account', icon: 'copy' },
   { route: 'export-data', label: 'Export Data', icon: 'download' },
@@ -412,6 +417,12 @@ export const OcaAdminView: React.FC = () => {
         return <ShopOrdersPage ctx={ctx} />;
       case 'shop-products':
         return <ShopProductsPage ctx={ctx} />;
+      // case 'news-notices':
+      //   return <NewsNoticesPage ctx={ctx} />;
+      case 'hangout':
+        return <HangoutPage ctx={ctx} />;
+      case 'gallery':
+        return <GalleryPage ctx={ctx} />;
       case 'export-data':
         return <ExportDataPage ctx={ctx} />;
       case 'birthdays':

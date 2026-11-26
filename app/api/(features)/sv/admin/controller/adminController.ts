@@ -15,7 +15,7 @@ export const SITE_DOCUMENT_RULES = { maxBytes: 25 * 1024 * 1024, kinds: DOCUMENT
 export const SITE_AUDIO_RULES = { maxBytes: 20 * 1024 * 1024, kinds: AUDIO_KINDS, label: "audio file" };
 
 /** The rules for each kind of section upload, by the kind the admin panel names. */
-const MEDIA_RULES: Record<string, UploadRules> = {
+export const MEDIA_RULES: Record<string, UploadRules> = {
   image: SITE_IMAGE_RULES,
   video: SITE_VIDEO_RULES,
   document: SITE_DOCUMENT_RULES,

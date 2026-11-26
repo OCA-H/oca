@@ -38,6 +38,9 @@ export const DashboardPage: React.FC<{ ctx: OaContext }> = ({ ctx }) => {
     ['contributions', 'Contributions', 'rupee', ''],
     ['shop-orders', 'Shop Orders', 'bag', ''],
     ['shop-products', 'Shop Products', 'tag', productsSub],
+    // ['news-notices', 'News & Notices', 'megaphone', ''],
+    ['hangout', 'OCA Hangout', 'camera', ''],
+    ['gallery', 'Our Gallery', 'image', ''],
     ['export-data', 'Export Data', 'download', plural(EXPORT_KINDS.length, 'file', 'files')],
     ['delete-account', 'Delete Account', 'trash', ''],
   ];

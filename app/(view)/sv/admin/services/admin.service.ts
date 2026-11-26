@@ -31,6 +31,13 @@ async function adminRequest<T>(url: string, options?: Parameters<typeof apiReque
   }
 }
 
+/**
+ * Where a section editor loads, saves and uploads: the Super Admin panel's API (every section), or
+ * the OCA admin console's (the sections admins may edit too, e.g. News & Notices and Our Gallery).
+ */
+export const SECTION_API = { superAdmin: "/api/sv/admin", ocaAdmin: "/api/sv/oca-admin" } as const;
+export type SectionApiBase = (typeof SECTION_API)[keyof typeof SECTION_API];
+
 export interface AdminUser {
   id: number;
   memberId: string;
@@ -338,11 +345,11 @@ export const adminService = {
   listSections: async (): Promise<SectionSummary[]> =>
     (await adminRequest<{ data: SectionSummary[] }>("/api/sv/admin/content")).data,
 
-  getSection: async (key: SiteSectionKey): Promise<SectionContent> =>
-    (await adminRequest<{ data: SectionContent }>(`/api/sv/admin/content/${encodeURIComponent(key)}`)).data,
+  getSection: async (key: SiteSectionKey, base: SectionApiBase = SECTION_API.superAdmin): Promise<SectionContent> =>
+    (await adminRequest<{ data: SectionContent }>(`${base}/content/${encodeURIComponent(key)}`)).data,
 
-  saveSection: async (key: SiteSectionKey, data: SectionData): Promise<SectionContent> =>
-    (await adminRequest<{ data: SectionContent }>(`/api/sv/admin/content/${encodeURIComponent(key)}`, { method: "PUT", body: data })).data,
+  saveSection: async (key: SiteSectionKey, data: SectionData, base: SectionApiBase = SECTION_API.superAdmin): Promise<SectionContent> =>
+    (await adminRequest<{ data: SectionContent }>(`${base}/content/${encodeURIComponent(key)}`, { method: "PUT", body: data })).data,
 
   /** One event's passes, e.g. "golf-tournament". */
   listPasses: async (event: string): Promise<AdminEventPass[]> =>
@@ -450,9 +457,9 @@ export const adminService = {
    * straight to storage, at an address our API hands out (Vercel turns away request bodies over
    * 4.5 MB), and the API then checks it.
    */
-  uploadMedia: async (key: SiteSectionKey, file: File, kind: MediaKind = "image"): Promise<string> => {
+  uploadMedia: async (key: SiteSectionKey, file: File, kind: MediaKind = "image", base: SectionApiBase = SECTION_API.superAdmin): Promise<string> => {
     const { data: upload } = await adminRequest<{ data: { uploadUrl: string; name: string; contentType: string } }>(
-      "/api/sv/admin/media",
+      `${base}/media`,
       { method: "POST", body: { section: key, kind, fileName: file.name, contentType: file.type, size: file.size } }
     );
     const sent = await fetch(upload.uploadUrl, {
@@ -465,7 +472,7 @@ export const adminService = {
       throw new ApiError(message, sent?.status ?? 0, { [kind]: message });
     }
     const body = { section: key, kind, name: upload.name };
-    return (await adminRequest<{ data: { url: string } }>("/api/sv/admin/media/confirm", { method: "POST", body })).data.url;
+    return (await adminRequest<{ data: { url: string } }>(`${base}/media/confirm`, { method: "POST", body })).data.url;
   },
 
   /** Every shop product, hidden ones too, in shop order. */
@@ -500,7 +507,7 @@ export const adminService = {
   },
 
   /** Deletes files uploaded for a save that then failed. The server keeps any a saved section uses. */
-  discardMedia: async (key: SiteSectionKey, urls: string[]): Promise<void> => {
-    await adminRequest("/api/sv/admin/media", { method: "DELETE", body: { section: key, urls } });
+  discardMedia: async (key: SiteSectionKey, urls: string[], base: SectionApiBase = SECTION_API.superAdmin): Promise<void> => {
+    await adminRequest(`${base}/media`, { method: "DELETE", body: { section: key, urls } });
   },
 };

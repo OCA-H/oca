@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type ApiFieldErrors } from '@/app/(view)/common/services/api.service';
 import { adminHelper, type EditorData, type EditorItem } from '../helper';
-import { adminService, type ListSpec, type MediaKind, type SectionData, type SectionSpec, type SectionSummary } from '../services';
+import { SECTION_API, adminService, type ListSpec, type MediaKind, type SectionApiBase, type SectionData, type SectionSpec, type SectionSummary } from '../services';
 
 /** `data` with every string passed through `change`, at any depth. */
 const mapStrings = (data: unknown, change: (value: string) => string): unknown => {
@@ -17,7 +17,12 @@ const mapStrings = (data: unknown, change: (value: string) => string): unknown =
  * The editor for one section: loads it the first time its panel opens, then holds the form,
  * so edits survive switching to another panel and back.
  */
-export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: (summary: SectionSummary) => void) {
+export function useSectionEditor(
+  spec: SectionSpec,
+  isActive: boolean,
+  onSaved: (summary: SectionSummary) => void,
+  apiBase: SectionApiBase = SECTION_API.superAdmin
+) {
   const [saved, setSaved] = useState<EditorData | null>(null);
   const [form, setForm] = useState<EditorData | null>(null);
   const [meta, setMeta] = useState<Omit<SectionSummary, 'key'> | null>(null);
@@ -52,7 +57,7 @@ export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: 
 
   const fetchSection = useCallback(() => {
     adminService
-      .getSection(spec.key)
+      .getSection(spec.key, apiBase)
       .then((section) => {
         const data = adminHelper.toEditor(section.data);
         setSaved(data);
@@ -60,7 +65,7 @@ export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: 
         setMeta({ updatedAt: section.updatedAt, isDefault: section.isDefault });
       })
       .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : 'Could not load this section.'));
-  }, [spec.key]);
+  }, [spec.key, apiBase]);
 
   useEffect(() => {
     if (!isActive || hasRequested.current) return;
@@ -160,14 +165,14 @@ export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: 
       const results = await Promise.allSettled(
         [...chosen].map(async (local) => {
           const { file, kind } = pendingMedia.current.get(local)!;
-          return [local, await adminService.uploadMedia(spec.key, file, kind)] as const;
+          return [local, await adminService.uploadMedia(spec.key, file, kind, apiBase)] as const;
         })
       );
       const done = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
       const uploaded = done.map(([, url]) => url);
       const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed) {
-        if (uploaded.length > 0) adminService.discardMedia(spec.key, uploaded).catch(() => {});
+        if (uploaded.length > 0) adminService.discardMedia(spec.key, uploaded, apiBase).catch(() => {});
         throw failed.reason;
       }
       const addresses = new Map(done);
@@ -193,7 +198,7 @@ export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: 
     try {
       const upload = await uploadPendingMedia(adminHelper.fromEditor(form));
       uploaded = upload.uploaded;
-      const section = await adminService.saveSection(spec.key, upload.payload);
+      const section = await adminService.saveSection(spec.key, upload.payload, apiBase);
       uploaded = [];
       // Saved: the server has deleted any file this save replaced or removed.
       forgetPendingMedia();
@@ -205,7 +210,7 @@ export function useSectionEditor(spec: SectionSpec, isActive: boolean, onSaved: 
       onSaved({ key: section.key, updatedAt: section.updatedAt, isDefault: false });
     } catch (err) {
       // Not saved: the files just uploaded go again (the form keeps the chosen files for a retry).
-      if (uploaded.length > 0) adminService.discardMedia(spec.key, uploaded).catch(() => {});
+      if (uploaded.length > 0) adminService.discardMedia(spec.key, uploaded, apiBase).catch(() => {});
       setError(err instanceof Error ? err.message : 'We could not save your changes.');
       if (err instanceof ApiError) {
         setFieldErrors(err.fields);
