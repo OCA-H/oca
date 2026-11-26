@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, like, ne, or, sql, type SQL
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { containsPattern } from "@/app/api/core/pagination";
 import { BaseRepository } from "@/app/api/core/baseRepository";
-import { users, STAFF_ROLES, type User, type NewUser } from "@/app/api/(features)/(pview)/auth/schema/userSchema";
+import { users, mobileKey, STAFF_ROLES, type User, type NewUser } from "@/app/api/(features)/(pview)/auth/schema/userSchema";
 import { membershipApplications, type MembershipApplication } from "@/app/api/(features)/(pview)/membership/schema/membershipSchema";
 import { eventPassBookings, type EventPassBooking } from "@/app/api/(features)/(pview)/event-pass/schema/eventPassBookingSchema";
 import { contributions } from "@/app/api/(features)/sv/contribution/schema/contributionSchema";
@@ -149,13 +149,31 @@ export class MemberAdminRepository extends BaseRepository {
     return this.db.select().from(users).where(inArray(users.role, [...STAFF_ROLES])).orderBy(asc(users.fullName));
   }
 
-  /** Another account (not `exceptId`) already using this email, member ID or mobile. */
-  async findClash(field: "email" | "memberId" | "mobile", value: string, exceptId?: number): Promise<User | null> {
-    const column = field === "email" ? users.email : field === "memberId" ? users.memberId : users.mobile;
+  /** Another account (not `exceptId`) already using this email or member ID. */
+  async findClash(field: "email" | "memberId", value: string, exceptId?: number): Promise<User | null> {
+    const column = field === "email" ? users.email : users.memberId;
     const rows = await this.db
       .select()
       .from(users)
       .where(and(eq(column, value), exceptId ? ne(users.id, exceptId) : undefined))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Another account (not `exceptId`) with this mobile number, compared as whole numbers so
+   * "98100 12345" and "+91 9810012345" match. A bare number is read under `countryCode`.
+   */
+  async findMobileClash(mobile: string, countryCode: string, exceptId?: number): Promise<User | null> {
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(
+        and(
+          eq(mobileKey(users.mobile, sql`(${users.metadata} ->> 'countryCode')`), mobileKey(sql`${mobile}::text`, sql`${countryCode}::text`)),
+          exceptId ? ne(users.id, exceptId) : undefined
+        )
+      )
       .limit(1);
     return rows[0] ?? null;
   }

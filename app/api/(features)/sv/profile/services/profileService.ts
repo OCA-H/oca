@@ -3,6 +3,7 @@ import { HttpError, type FieldErrors } from "@/app/api/core/httpError";
 import { Mailer } from "@/app/api/core/mailer";
 import { getContactDetails, getRegistrationCcEmails } from "@/app/api/(features)/(pview)/site/services/siteContentService";
 import { isUniqueViolation } from "@/app/api/core/baseRepository";
+import { parsePhone } from "@/app/api/core/phoneNumber";
 import { hashPassword, verifyPassword } from "@/app/api/core/auth";
 import { dateOfBirthError } from "@/app/api/core/dateOfBirth";
 import { storage, type StoredFile } from "@/app/api/core/storage";
@@ -225,10 +226,16 @@ export class ProfileService {
     for (const [key, label] of requiredAddress) {
       if (!data.address[key]) fields[key] = `${label} is required.`;
     }
+    // The form sends an Indian number bare and any other with its code ("+44 …"), so a changed
+    // bare number is Indian; an unchanged one keeps the country code saved with it.
+    const mobileChanged = data.mobile !== user.mobile;
+    const savedCode = typeof user.metadata?.countryCode === "string" ? user.metadata.countryCode : "+91";
+    const typedCode = data.mobile.startsWith("+") ? parsePhone(data.mobile)?.callingCode : "91";
+    const countryCode = mobileChanged && typedCode ? `+${typedCode}` : savedCode;
     // Mobile is a sign-in identifier, so two members sharing one would make sign-in ambiguous.
-    if (!fields.mobile && data.mobile !== user.mobile) {
-      const owner = await this.users.findByMobile(data.mobile);
-      if (owner && owner.id !== userId) fields.mobile = "Another member already uses this mobile number.";
+    if (!fields.mobile && mobileChanged) {
+      const [owner] = await this.users.findByMobileKey(data.mobile, countryCode, userId);
+      if (owner) fields.mobile = "Another member already uses this mobile number.";
     }
     if (Object.keys(fields).length > 0) throw HttpError.badRequest("Some details need fixing.", fields);
 
@@ -245,6 +252,7 @@ export class ProfileService {
           ...user.metadata,
           name: { title, firstName, middleName, lastName },
           address: data.address,
+          countryCode,
         },
       });
       return toProfile(updated!, signInMethod);
@@ -252,6 +260,11 @@ export class ProfileService {
       if (isUniqueViolation(error, "users_email_unique")) {
         throw HttpError.badRequest("Some details need fixing.", {
           email: "Another member already uses this email address.",
+        });
+      }
+      if (isUniqueViolation(error, "users_mobile_key_unique")) {
+        throw HttpError.badRequest("Some details need fixing.", {
+          mobile: "Another member already uses this mobile number.",
         });
       }
       throw error;

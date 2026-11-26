@@ -1,3 +1,4 @@
+import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { pgTable, serial, varchar, text, date, timestamp, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
 
 /**
@@ -12,6 +13,20 @@ export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 /** Roles that may open the OCA admin console (/sv/oca-admin) and call its APIs. */
 export const STAFF_ROLES: readonly string[] = [USER_ROLES.superAdmin, USER_ROLES.admin];
 export const isStaffRole = (role: string | null | undefined): boolean => !!role && STAFF_ROLES.includes(role);
+
+/**
+ * A mobile number as one comparable value, in SQL: "+" then the country code and the number's
+ * digits, e.g. "+919810012345". Numbers are saved either with their code ("+44 20 7946 0958") or
+ * as bare digits whose code is saved separately (users.metadata.countryCode), else India; spaces,
+ * dashes and a leading 0 do not count. Null when there is no number.
+ *
+ * The unique index below is built on this, so no two accounts can share a number however it was
+ * typed; lookups use the same expression, so they match the index exactly (and can use it).
+ */
+export function mobileKey(mobile: SQLWrapper, countryCode: SQLWrapper): SQL {
+  const digits = sql`regexp_replace(${mobile}, '\\D', '', 'g')`;
+  return sql`(CASE WHEN ${digits} = '' THEN NULL WHEN btrim(${mobile}) LIKE '+%' THEN '+' || ${digits} ELSE '+' || coalesce(nullif(regexp_replace(${countryCode}, '\\D', '', 'g'), ''), '91') || regexp_replace(${digits}, '^0+', '') END)`;
+}
 
 export const users = pgTable(
   "users",
@@ -43,6 +58,8 @@ export const users = pgTable(
     uniqueIndex("users_email_unique").on(table.email),
     uniqueIndex("users_username_unique").on(table.username),
     index("users_mobile_idx").on(table.mobile),
+    // Mobile signs a member in (password or texted code), so it must lead to one account only.
+    uniqueIndex("users_mobile_key_unique").on(mobileKey(table.mobile, sql`(${table.metadata} ->> 'countryCode')`)),
     index("users_batch_year_idx").on(table.batchYear),
   ]
 );

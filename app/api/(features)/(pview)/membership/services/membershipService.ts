@@ -112,6 +112,12 @@ export class MembershipService {
     if (await this.users.findByEmail(email)) {
       throw HttpError.conflict("This email is already registered with OCA. Please sign in instead.");
     }
+    // A mobile number signs a member in, so it can belong to one account only.
+    if ((await this.users.findByMobileKey(mobile.replace(/[\s-]/g, ""), countryCode)).length > 0) {
+      throw new HttpError(409, "This mobile number is already registered with OCA. Please sign in instead, or use a different number.", {
+        mobile: "This mobile number is already registered with OCA.",
+      });
+    }
 
     const { hash, salt } = hashPassword(password);
     const fee = await getMembershipFee();
@@ -358,48 +364,64 @@ export class MembershipService {
   /** Creates the member's account from a paid application, or reuses one already made for the email. */
   private async createMember(application: MembershipApplication): Promise<User> {
     try {
-      const user = await this.users.create({
-        memberId: `OCA-${application.batchYear}-${String(application.id).padStart(4, "0")}`,
-        email: application.email,
-        mobile: application.mobile,
-        fullName: [application.title, application.firstName, application.middleName, application.lastName]
-          .filter(Boolean)
-          .join(" "),
-        passwordHash: application.passwordHash,
-        passwordSalt: application.passwordSalt,
-        batchYear: application.batchYear,
-        dateOfBirth: application.dateOfBirth,
-        membershipType: application.membershipType,
-        role: "member",
-        status: NEW_MEMBER_STATUS,
-        metadata: {
-          membershipApplicationId: application.id,
-          // The profile form reads these instead of guessing the parts from fullName.
-          name: {
-            title: application.title,
-            firstName: application.firstName,
-            middleName: application.middleName ?? "",
-            lastName: application.lastName ?? "",
-          },
-          countryCode: application.countryCode,
-          shareEmail: application.shareEmail,
-          address: {
-            line1: application.addressLine1,
-            line2: application.addressLine2,
-            line3: application.addressLine3,
-            city: application.city,
-            state: application.state,
-            zip: application.zip,
-            country: application.country,
-          },
-        },
-      });
-      return user;
+      return await this.insertMember(application, application.mobile);
     } catch (error) {
-      if (!isUniqueViolation(error, "users_email_unique")) throw error;
-      const existing = await this.users.findByEmail(application.email);
-      if (!existing) throw error;
-      return existing;
+      if (!isUniqueViolation(error, "users_mobile_key_unique")) return this.memberForEmail(application, error);
+      // Someone else took the number between applying and paying. The payment went through, so
+      // the account is still made, without the mobile; the member can add another from their profile.
+      console.error(`Membership ${application.orderId}: mobile already on another account; created without it.`);
+      try {
+        return await this.insertMember(application, null);
+      } catch (retryError) {
+        return this.memberForEmail(application, retryError);
+      }
     }
+  }
+
+  /** After a failed insert: the account already made for this email (a repeated callback), else the error. */
+  private async memberForEmail(application: MembershipApplication, error: unknown): Promise<User> {
+    if (!isUniqueViolation(error, "users_email_unique")) throw error;
+    const existing = await this.users.findByEmail(application.email);
+    if (!existing) throw error;
+    return existing;
+  }
+
+  private insertMember(application: MembershipApplication, mobile: string | null): Promise<User> {
+    return this.users.create({
+      memberId: `OCA-${application.batchYear}-${String(application.id).padStart(4, "0")}`,
+      email: application.email,
+      mobile,
+      fullName: [application.title, application.firstName, application.middleName, application.lastName]
+        .filter(Boolean)
+        .join(" "),
+      passwordHash: application.passwordHash,
+      passwordSalt: application.passwordSalt,
+      batchYear: application.batchYear,
+      dateOfBirth: application.dateOfBirth,
+      membershipType: application.membershipType,
+      role: "member",
+      status: NEW_MEMBER_STATUS,
+      metadata: {
+        membershipApplicationId: application.id,
+        // The profile form reads these instead of guessing the parts from fullName.
+        name: {
+          title: application.title,
+          firstName: application.firstName,
+          middleName: application.middleName ?? "",
+          lastName: application.lastName ?? "",
+        },
+        countryCode: application.countryCode,
+        shareEmail: application.shareEmail,
+        address: {
+          line1: application.addressLine1,
+          line2: application.addressLine2,
+          line3: application.addressLine3,
+          city: application.city,
+          state: application.state,
+          zip: application.zip,
+          country: application.country,
+        },
+      },
+    });
   }
 }

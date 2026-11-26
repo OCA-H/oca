@@ -134,6 +134,13 @@
       "when": 1795601270303,
       "tag": "0018_shop_products",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795674744187,
+      "tag": "0019_unique_mobile",
+      "breakpoints": true
     }
   ]
 }

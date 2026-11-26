@@ -27,15 +27,3 @@ export function parsePhone(number: string, callingCode: string = DEFAULT_CALLING
   if (!phone || !phone.isValid()) return null;
   return { e164: phone.number, national: phone.nationalNumber, callingCode: phone.countryCallingCode };
 }
-
-/**
- * A member's saved mobile, in one form. Saved numbers are either "+44 20 7946 0958" (code
- * included) or bare national digits, whose country code is in metadata.countryCode (members
- * from the old site and approved applications), else India.
- */
-export function memberPhone(user: { mobile: string | null; metadata: Record<string, unknown> | null }): ParsedPhone | null {
-  if (!user.mobile) return null;
-  const saved = typeof user.metadata?.countryCode === "string" ? user.metadata.countryCode : DEFAULT_CALLING_CODE;
-  return parsePhone(user.mobile, saved);
-}
-

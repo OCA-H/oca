@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { BaseRepository } from "@/app/api/core/baseRepository";
-import { users, type User, type NewUser } from "../schema/userSchema";
+import { users, mobileKey, type User, type NewUser } from "../schema/userSchema";
 import { hashPassword } from "@/app/api/core/auth";
 
 export const DEFAULT_DEMO_USERS: Array<Omit<NewUser, "passwordHash" | "passwordSalt"> & { passwordPlain: string }> = [
@@ -86,29 +86,22 @@ export class UserRepository extends BaseRepository {
     return results[0] ?? null;
   }
 
-  async findByMobile(mobile: string): Promise<User | null> {
-    const cleanMobile = mobile.trim();
-    const results = await this.db
-      .select()
-      .from(users)
-      .where(eq(users.mobile, cleanMobile))
-      .limit(1);
-
-    return results[0] ?? null;
-  }
-
   /**
-   * Members whose saved mobile has these digits, ignoring spaces and punctuation: e.g. the
-   * national number, with a leading 0, or with the country code. The caller still checks each
-   * one's country, since the same digits can belong to numbers in different countries.
+   * Accounts (other than `exceptId`) with this mobile number, however either was typed. A bare
+   * number is read under `countryCode` ("+91" when not given), as saved numbers are.
+   * The unique index allows one at most; two can only come back from before it existed.
    */
-  async findByMobileDigits(candidates: string[]): Promise<User[]> {
-    if (candidates.length === 0) return [];
+  async findByMobileKey(mobile: string, countryCode: string | null = null, exceptId?: number): Promise<User[]> {
     return this.db
       .select()
       .from(users)
-      .where(inArray(sql`regexp_replace(${users.mobile}, '\\D', '', 'g')`, candidates))
-      .limit(20);
+      .where(
+        and(
+          eq(mobileKey(users.mobile, sql`(${users.metadata} ->> 'countryCode')`), mobileKey(sql`${mobile}::text`, sql`${countryCode}::text`)),
+          exceptId ? ne(users.id, exceptId) : undefined
+        )
+      )
+      .limit(2);
   }
 
   /**

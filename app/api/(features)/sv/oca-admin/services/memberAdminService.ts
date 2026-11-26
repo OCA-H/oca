@@ -331,7 +331,7 @@ export class MemberAdminService {
   async createMember(body: Record<string, unknown>, staff: User): Promise<MemberRow> {
     const input = readInput(body, true);
     const memberId = input.memberId || (await this.nextMemberId(input.batch));
-    await this.assertFree(input, memberId);
+    await this.assertFree(input, memberId, input.countryCode || "+91");
 
     const { hash, salt } = hashPassword(input.password!);
     try {
@@ -364,12 +364,13 @@ export class MemberAdminService {
     this.assertMayManage(staff, user);
     const input = readInput(body, false);
     const memberId = input.memberId || user.memberId;
-    await this.assertFree(input, memberId, id);
+    const countryCode = input.countryCode || text(user.metadata?.countryCode) || "+91";
+    await this.assertFree(input, memberId, countryCode, id);
 
     const metadata: Metadata = {
       ...(user.metadata ?? {}),
       name: { title: input.title, firstName: input.firstName, middleName: input.middleName, lastName: input.lastName },
-      countryCode: input.countryCode || text(user.metadata?.countryCode) || "+91",
+      countryCode,
       remark: input.remark,
       updatedBy: { id: staff.id, name: staff.fullName, at: new Date().toISOString() },
     };
@@ -475,12 +476,13 @@ export class MemberAdminService {
   }
 
   /** Email, member ID and mobile each sign a member in, so no two accounts may share one. */
-  private async assertFree(input: MemberInput, memberId: string, exceptId?: number) {
+  private async assertFree(input: MemberInput, memberId: string, countryCode: string, exceptId?: number) {
     const fields: FieldErrors = {};
     const [email, id, mobile] = await Promise.all([
       input.email ? this.repo.findClash("email", input.email, exceptId) : null,
       this.repo.findClash("memberId", memberId, exceptId),
-      input.mobile ? this.repo.findClash("mobile", input.mobile, exceptId) : null,
+      // Compared as whole numbers, so "98100 12345" and "+91 9810012345" are the same.
+      input.mobile ? this.repo.findMobileClash(input.mobile, countryCode, exceptId) : null,
     ]);
     if (email) fields.email = `${email.fullName} (${email.memberId}) already uses this email.`;
     if (id) fields.memberId = `${id.fullName} already has the membership ID ${memberId}.`;
@@ -492,6 +494,7 @@ export class MemberAdminService {
   private clashError(error: unknown): HttpError | null {
     if (isUniqueViolation(error, "users_email_unique")) return HttpError.conflict("Another account already uses this email.");
     if (isUniqueViolation(error, "users_member_id_unique")) return HttpError.conflict("Another account already has this membership ID.");
+    if (isUniqueViolation(error, "users_mobile_key_unique")) return HttpError.conflict("Another account already uses this mobile number.");
     return null;
   }
 }

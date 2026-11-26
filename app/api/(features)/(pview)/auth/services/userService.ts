@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { HttpError } from "@/app/api/core/httpError";
 import { Mailer } from "@/app/api/core/mailer";
 import { Sms } from "@/app/api/core/sms";
-import { parsePhone, memberPhone, type ParsedPhone } from "@/app/api/core/phoneNumber";
+import { parsePhone, type ParsedPhone } from "@/app/api/core/phoneNumber";
 import { getContactDetails } from "@/app/api/(features)/(pview)/site/services/siteContentService";
 import { UserRepository } from "../repository/userRepository";
 import { PasswordResetRepository } from "../repository/passwordResetRepository";
@@ -116,10 +116,7 @@ export class UserService {
    * number. Null when no account, or more than one, has it.
    */
   private async findByPhone(phone: ParsedPhone): Promise<{ user: User | null; shared: boolean }> {
-    const digits = [phone.national, `0${phone.national}`, `${phone.callingCode}${phone.national}`];
-    const matches = (await this.repository.findByMobileDigits(digits)).filter(
-      (user) => memberPhone(user)?.e164 === phone.e164
-    );
+    const matches = await this.repository.findByMobileKey(phone.e164);
     return { user: matches.length === 1 ? matches[0] : null, shared: matches.length > 1 };
   }
 
