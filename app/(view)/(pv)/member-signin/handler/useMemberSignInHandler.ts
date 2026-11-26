@@ -26,8 +26,11 @@ export function signInTarget(fallback: string = ROUTES.PROFILE): string {
   }
 }
 
+export type SignInMethodChoice = 'password' | 'otp';
+
 export function useMemberSignInHandler() {
   const router = useRouter();
+  const [method, setMethodState] = useState<SignInMethodChoice>('password');
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -50,8 +53,14 @@ export function useMemberSignInHandler() {
       setShowPassword(false);
       setPassword('');
       setUser('');
+      setMethodState('password');
     };
   }, []);
+
+  const setMethod = (next: SignInMethodChoice) => {
+    setMethodState(next);
+    setFeedback(null);
+  };
 
   const toggleShowPassword = () => {
     setShowPassword((prev) => !prev);
@@ -82,11 +91,18 @@ export function useMemberSignInHandler() {
       return;
     }
 
-    // One hand-off, straight to the target: the welcome fades in over the form while the next
-    // page is fetched, then replace() moves there, so Back does not return to this form.
+    await completeSignIn(response.data?.fullName);
+  };
+
+  /**
+   * One hand-off, straight to the target: the welcome fades in over the form while the next
+   * page is fetched, then replace() moves there, so Back does not return to this form.
+   * Shared by password and texted-code sign-in.
+   */
+  const completeSignIn = async (name: string | undefined) => {
     hasSignedIn.current = true;
     const target = signInTarget();
-    const fullName = response.data?.fullName || 'Columban';
+    const fullName = name || 'Columban';
     setWelcomeName(fullName.split(' ').find((part) => part && !part.endsWith('.')) || fullName);
     router.prefetch(target);
     window.dispatchEvent(new CustomEvent('oca_auth_change', { detail: { isAuthenticated: true } }));
@@ -95,6 +111,9 @@ export function useMemberSignInHandler() {
   };
 
   return {
+    method,
+    setMethod,
+    completeSignIn,
     user,
     setUser,
     password,

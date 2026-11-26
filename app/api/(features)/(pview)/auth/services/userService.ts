@@ -2,6 +2,8 @@ import "server-only";
 import crypto from "node:crypto";
 import { HttpError } from "@/app/api/core/httpError";
 import { Mailer } from "@/app/api/core/mailer";
+import { Sms } from "@/app/api/core/sms";
+import { parsePhone, memberPhone, type ParsedPhone } from "@/app/api/core/phoneNumber";
 import { getContactDetails } from "@/app/api/(features)/(pview)/site/services/siteContentService";
 import { UserRepository } from "../repository/userRepository";
 import { PasswordResetRepository } from "../repository/passwordResetRepository";
@@ -18,6 +20,12 @@ const MIN_PASSWORD_LENGTH = 8;
  * only ever created in development. A production database never gets them, even when empty.
  */
 const CAN_SEED_DEMO_USERS = process.env.NODE_ENV !== "production";
+
+/** What a code sent by text is used for. */
+export type OtpPurpose = "sign-in" | "reset";
+
+const INVALID_PHONE = "Please enter a valid mobile number.";
+const WRONG_CODE = "That code is incorrect or has expired. Please check it, or request a new one.";
 
 const hashResetToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -101,6 +109,92 @@ export class UserService {
       user: toSafeUser(user),
       token,
     };
+  }
+
+  /**
+   * The member a mobile number belongs to: the one active account whose saved mobile is this
+   * number. Null when no account, or more than one, has it.
+   */
+  private async findByPhone(phone: ParsedPhone): Promise<{ user: User | null; shared: boolean }> {
+    const digits = [phone.national, `0${phone.national}`, `${phone.callingCode}${phone.national}`];
+    const matches = (await this.repository.findByMobileDigits(digits)).filter(
+      (user) => memberPhone(user)?.e164 === phone.e164
+    );
+    return { user: matches.length === 1 ? matches[0] : null, shared: matches.length > 1 };
+  }
+
+  /** Reads the number from a form, or rejects it as not a real number. */
+  parseMobile(callingCode: string, number: string): ParsedPhone {
+    const phone = parsePhone(number, callingCode);
+    if (!phone) throw HttpError.badRequest(INVALID_PHONE, { mobile: INVALID_PHONE });
+    return phone;
+  }
+
+  /**
+   * Texts a one-time code to the number if it belongs to exactly one active member. Does nothing,
+   * silently, otherwise, so callers can always answer the same way and the form cannot be used to
+   * find out who is a member. Twilio limits how often one number can be sent codes.
+   */
+  async sendOtp(phone: ParsedPhone): Promise<void> {
+    if (CAN_SEED_DEMO_USERS && (await this.repository.count()) === 0) {
+      await this.repository.seedDefaultUsers();
+    }
+    const { user, shared } = await this.findByPhone(phone);
+    if (!user || user.status !== "active") {
+      // Development only: production must not say whose number it is, even in its logs.
+      if (CAN_SEED_DEMO_USERS) {
+        const why = shared ? "is on more than one account" : user ? `belongs to a ${user.status} account` : "is not on any account";
+        console.log(`[sms] No code sent: ${phone.e164} ${why}.`);
+      }
+      return;
+    }
+    await Sms.sendCode(phone.e164);
+  }
+
+  /** Checks a texted code and returns the member it proves the number belongs to. */
+  private async verifyOtp(phone: ParsedPhone, code: string): Promise<User> {
+    if (!/^\d{4,10}$/.test(code)) throw HttpError.badRequest(WRONG_CODE, { code: WRONG_CODE });
+    if (!(await Sms.checkCode(phone.e164, code))) throw HttpError.unauthorized(WRONG_CODE);
+
+    // The code proves the number is theirs, so from here it is safe to say what is wrong.
+    const { user, shared } = await this.findByPhone(phone);
+    if (shared) {
+      throw HttpError.forbidden(
+        "This mobile number is on more than one account. Please sign in with your Member ID and password, or contact the OCA Secretariat."
+      );
+    }
+    if (!user) throw HttpError.unauthorized(WRONG_CODE);
+    if (user.status === "pending") {
+      throw HttpError.forbidden("Your membership is awaiting verification by the OCA Secretariat. We will email you once it is approved.");
+    }
+    if (user.status !== "active") {
+      throw HttpError.forbidden("Your account is currently inactive. Please contact the OCA Secretariat.");
+    }
+    return user;
+  }
+
+  /** Signs in with a texted code instead of a password. */
+  async signInWithOtp(phone: ParsedPhone, code: string): Promise<{ user: SafeUser; token: string }> {
+    const user = await this.verifyOtp(phone, code);
+    await this.repository.updateLastLogin(user.id);
+    // "mobile": the profile then keeps the mobile number fixed, as it is what proved who they are.
+    const token = await createSessionToken(toSessionUser(user, "mobile"));
+    return { user: toSafeUser(user), token };
+  }
+
+  /**
+   * Swaps a texted code for a password reset token, the same kind an emailed link carries, so the
+   * member sets their new password on the usual reset page.
+   */
+  async resetTokenFromOtp(phone: ParsedPhone, code: string): Promise<string> {
+    const user = await this.verifyOtp(phone, code);
+    const token = crypto.randomBytes(32).toString("hex");
+    await this.resets.createForUser(
+      user.id,
+      hashResetToken(token),
+      new Date(Date.now() + RESET_LINK_TTL_MINUTES * 60 * 1000)
+    );
+    return token;
   }
 
   async getProfile(userId: number): Promise<SafeUser> {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { BaseRepository } from "@/app/api/core/baseRepository";
 import { users, type User, type NewUser } from "../schema/userSchema";
 import { hashPassword } from "@/app/api/core/auth";
@@ -95,6 +95,20 @@ export class UserRepository extends BaseRepository {
       .limit(1);
 
     return results[0] ?? null;
+  }
+
+  /**
+   * Members whose saved mobile has these digits, ignoring spaces and punctuation: e.g. the
+   * national number, with a leading 0, or with the country code. The caller still checks each
+   * one's country, since the same digits can belong to numbers in different countries.
+   */
+  async findByMobileDigits(candidates: string[]): Promise<User[]> {
+    if (candidates.length === 0) return [];
+    return this.db
+      .select()
+      .from(users)
+      .where(inArray(sql`regexp_replace(${users.mobile}, '\\D', '', 'g')`, candidates))
+      .limit(20);
   }
 
   /**

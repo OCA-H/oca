@@ -6,13 +6,13 @@ import { useContact } from '@/app/(view)/common/component/ContactProvider';
 import { useSendMembersHome } from '@/app/(view)/common/helper/useAuth';
 import { memberSignInContent, forgotPasswordContent } from '../content';
 import { useForgotPasswordHandler } from '../handler';
-import { PasswordRecoverySide, PasswordRecoveryNotice } from './subcomponents';
+import { PasswordRecoverySide, PasswordRecoveryNotice, SignInMethodTabs, OtpForm } from './subcomponents';
 
 export const ForgotPasswordView: React.FC = () => {
   useSendMembersHome();
   const content = forgotPasswordContent;
   const contact = useContact();
-  const { identifier, setIdentifier, isLoading, error, sentTo, handleSubmit, tryAgain } = useForgotPasswordHandler();
+  const { method, setMethod, handleOtpVerified, identifier, setIdentifier, isLoading, error, sentTo, handleSubmit, tryAgain } = useForgotPasswordHandler();
 
   return (
     <>
@@ -63,34 +63,44 @@ export const ForgotPasswordView: React.FC = () => {
                 <>
                   <div className="si-head">
                     <h1>{content.form.title}</h1>
-                    <p>{content.form.subtitle}</p>
+                    <p>{method === 'otp' ? content.otpSubtitle : content.form.subtitle}</p>
                   </div>
-                  <form onSubmit={handleSubmit} noValidate>
-                    <div className="field">
-                      <label htmlFor="fp-identifier">{content.form.label}</label>
-                      <input
-                        id="fp-identifier"
-                        name="identifier"
-                        type="text"
-                        required
-                        autoComplete="username"
-                        autoFocus
-                        placeholder={content.form.placeholder}
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        aria-invalid={Boolean(error)}
-                        aria-describedby={error ? 'fp-error' : undefined}
-                      />
-                    </div>
-                    {error && (
-                      <p className="si-alert" id="fp-error" role="alert">
-                        {error}
-                      </p>
-                    )}
-                    <button className="btn btn-primary si-wide" type="submit" disabled={isLoading}>
-                      {isLoading ? content.form.submittingText : content.form.submitText}
-                    </button>
-                  </form>
+                  <SignInMethodTabs
+                    label="How to reset your password"
+                    options={content.methodTabs}
+                    value={method}
+                    onChange={setMethod}
+                    disabled={isLoading}
+                  />
+                  {method === 'otp' && <OtpForm idPrefix="fp-otp" purpose="reset" onVerified={handleOtpVerified} />}
+                  {method === 'email' && (
+                    <form onSubmit={handleSubmit} noValidate>
+                      <div className="field">
+                        <label htmlFor="fp-identifier">{content.form.label}</label>
+                        <input
+                          id="fp-identifier"
+                          name="identifier"
+                          type="text"
+                          required
+                          autoComplete="username"
+                          autoFocus
+                          placeholder={content.form.placeholder}
+                          value={identifier}
+                          onChange={(e) => setIdentifier(e.target.value)}
+                          aria-invalid={Boolean(error)}
+                          aria-describedby={error ? 'fp-error' : undefined}
+                        />
+                      </div>
+                      {error && (
+                        <p className="si-alert" id="fp-error" role="alert">
+                          {error}
+                        </p>
+                      )}
+                      <button className="btn btn-primary si-wide" type="submit" disabled={isLoading}>
+                        {isLoading ? content.form.submittingText : content.form.submitText}
+                      </button>
+                    </form>
+                  )}
                   <p className="si-back">
                     <Link href={content.form.backHref}>{content.form.backText}</Link>
                   </p>

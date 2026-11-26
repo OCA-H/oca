@@ -35,6 +35,10 @@ export const memberSignInContent = {
   main: {
     title: 'OCA Member Login',
     subtitle: 'OCA Member exclusive area',
+    methodTabs: [
+      { value: 'password', label: 'Password' },
+      { value: 'otp', label: 'Mobile OTP' },
+    ] as const,
     userLabel: 'Member ID / User ID / Email ID / Mobile',
     userPlaceholder: 'Your member ID, user ID, email or mobile number',
     passwordLabel: 'Password',
@@ -58,13 +62,18 @@ export const forgotPasswordContent = {
     title: 'Back into your account in three steps',
     steps: [
       { title: 'Tell us who you are', desc: 'Your member ID, user ID, email or the mobile number on your account.' },
-      { title: 'Check your inbox', desc: 'We email a secure link to the address on your account.' },
-      { title: 'Choose a new password', desc: 'The link works once and expires in 30 minutes.' },
+      { title: 'Check your inbox or phone', desc: 'We email a secure link, or text a 6-digit code to your mobile.' },
+      { title: 'Choose a new password', desc: 'Links and codes work once and expire soon after they are sent.' },
     ],
     footQuestion: 'Remembered it? ',
     footLinkText: 'Back to sign in →',
     footLinkHref: ROUTES.MEMBER_SIGNIN,
   },
+  methodTabs: [
+    { value: 'email', label: 'Email link' },
+    { value: 'otp', label: 'Mobile OTP' },
+  ] as const,
+  otpSubtitle: 'Enter the mobile number on your account and we will text you a code to reset your password.',
   form: {
     title: 'Forgot your password?',
     subtitle: 'Enter the details you signed up with and we will email you a link to reset it.',
@@ -132,5 +141,30 @@ export const resetPasswordContent = {
     lead: 'Your password has been updated. Sign in with your new password to continue.',
     signInText: 'Sign in',
     signInHref: ROUTES.MEMBER_SIGNIN,
+  },
+};
+
+/** The mobile number + texted code form, on the sign-in and forgot password pages. */
+export const otpContent = {
+  mobileLabel: 'Mobile number',
+  mobilePlaceholder: 'The mobile number on your account',
+  sendText: 'Send code',
+  sendingText: 'Sending…',
+  codeLabel: '6-digit code',
+  codePlaceholder: '••••••',
+  sentTo: 'Code sent to',
+  changeNumberText: 'Change',
+  resendText: 'Resend code',
+  resendInText: 'Resend code in {seconds}s',
+  signInText: 'Verify & log in',
+  signingInText: 'Verifying…',
+  resetText: 'Verify & set new password',
+  resettingText: 'Verifying…',
+  hint: 'Codes expire after 10 minutes. No text? Check the number, or sign in with your password.',
+  errors: {
+    noNumber: 'Please enter your mobile number.',
+    badCode: 'Please enter the 6-digit code from the text message.',
+    sendFailed: 'We could not send the code. Please try again.',
+    verifyFailed: 'We could not check the code. Please try again.',
   },
 };

@@ -7,11 +7,15 @@ import { memberSignInContent } from '../content';
 import { signInTarget, useMemberSignInHandler } from '../handler';
 import { useAuth } from '@/app/(view)/common/helper/useAuth';
 import { ROUTES } from '@/app/(view)/common/helper/routes';
+import { OtpForm, SignInMethodTabs } from './subcomponents';
 
 export const MemberSignInView: React.FC = () => {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const {
+    method,
+    setMethod,
+    completeSignIn,
     user,
     setUser,
     password,
@@ -136,60 +140,87 @@ export const MemberSignInView: React.FC = () => {
                 <p>{memberSignInContent.main.subtitle}</p>
               </div>
 
-              <form onSubmit={handleSubmit} aria-hidden={isHandingOff || undefined} inert={isHandingOff || undefined}>
-                <div className="field">
-                  <label htmlFor="si-user">{memberSignInContent.main.userLabel}</label>
-                  <input
-                    id="si-user"
-                    name="user"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    placeholder={memberSignInContent.main.userPlaceholder}
-                    value={user}
-                    onChange={(e) => setUser(e.target.value)}
+              <SignInMethodTabs
+                label="Sign-in method"
+                options={memberSignInContent.main.methodTabs}
+                value={method}
+                onChange={setMethod}
+                disabled={isLoading || isHandingOff}
+              />
+
+              {method === 'otp' && (
+                <div aria-hidden={isHandingOff || undefined} inert={isHandingOff || undefined}>
+                  <OtpForm
+                    idPrefix="si-otp"
+                    purpose="sign-in"
+                    disabled={isHandingOff}
+                    onVerified={(result) => completeSignIn(result.data?.fullName)}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="si-pass">{memberSignInContent.main.passwordLabel}</label>
-                  <div className="mb-pass">
-                    <input
-                      id="si-pass"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      placeholder={memberSignInContent.main.passwordPlaceholder}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      className="mb-eye"
-                      type="button"
-                      aria-pressed={showPassword}
-                      aria-controls="si-pass"
-                      onClick={toggleShowPassword}
-                    >
-                      {showPassword ? 'Hide' : 'Show'}
-                    </button>
+                  <div className="si-or">
+                    <span>{memberSignInContent.main.orText}</span>
                   </div>
-                </div>
-                <div className="si-forgot">
-                  <Link href={memberSignInContent.main.forgotPasswordHref}>
-                    {memberSignInContent.main.forgotPasswordText}
+                  <Link className="btn btn-gold si-wide" href={memberSignInContent.main.registerHref}>
+                    {memberSignInContent.main.registerButtonText}
                   </Link>
                 </div>
-                <button className="btn btn-primary si-wide" type="submit" disabled={isLoading || isHandingOff}>
-                  {isLoading ? 'Signing in…' : memberSignInContent.main.loginButtonText}
-                </button>
-                <div className="si-or">
-                  <span>{memberSignInContent.main.orText}</span>
-                </div>
-                <Link className="btn btn-gold si-wide" href={memberSignInContent.main.registerHref}>
-                  {memberSignInContent.main.registerButtonText}
-                </Link>
-              </form>
-              {feedback && !isHandingOff && (
+              )}
+
+              {method === 'password' && (
+                <form onSubmit={handleSubmit} aria-hidden={isHandingOff || undefined} inert={isHandingOff || undefined}>
+                  <div className="field">
+                    <label htmlFor="si-user">{memberSignInContent.main.userLabel}</label>
+                    <input
+                      id="si-user"
+                      name="user"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      placeholder={memberSignInContent.main.userPlaceholder}
+                      value={user}
+                      onChange={(e) => setUser(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="si-pass">{memberSignInContent.main.passwordLabel}</label>
+                    <div className="mb-pass">
+                      <input
+                        id="si-pass"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        placeholder={memberSignInContent.main.passwordPlaceholder}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        className="mb-eye"
+                        type="button"
+                        aria-pressed={showPassword}
+                        aria-controls="si-pass"
+                        onClick={toggleShowPassword}
+                      >
+                        {showPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="si-forgot">
+                    <Link href={memberSignInContent.main.forgotPasswordHref}>
+                      {memberSignInContent.main.forgotPasswordText}
+                    </Link>
+                  </div>
+                  <button className="btn btn-primary si-wide" type="submit" disabled={isLoading || isHandingOff}>
+                    {isLoading ? 'Signing in…' : memberSignInContent.main.loginButtonText}
+                  </button>
+                  <div className="si-or">
+                    <span>{memberSignInContent.main.orText}</span>
+                  </div>
+                  <Link className="btn btn-gold si-wide" href={memberSignInContent.main.registerHref}>
+                    {memberSignInContent.main.registerButtonText}
+                  </Link>
+                </form>
+              )}
+              {method === 'password' && feedback && !isHandingOff && (
                 <p
                   role={feedback.type === 'error' ? 'alert' : 'status'}
                   style={{

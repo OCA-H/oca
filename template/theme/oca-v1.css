@@ -9405,6 +9405,104 @@ body.lb-open {
   text-decoration: underline;
 }
 
+/* ---------- Member sign-in: password or mobile OTP ---------- */
+.si-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 22px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.si-tab {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-soft);
+  font: 600 14px/1.2 var(--sans);
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.si-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.si-tab.is-active {
+  background: var(--card);
+  color: var(--brand-deep);
+  box-shadow: var(--shadow-card);
+}
+
+.si-tab:focus-visible {
+  outline: 3px solid var(--gold-accent);
+  outline-offset: 1px;
+}
+
+.si-tab:disabled {
+  cursor: default;
+}
+
+.si-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-mid);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.si-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.si-link:disabled {
+  color: var(--text-soft);
+  cursor: default;
+}
+
+.si-otp-sent {
+  margin-bottom: 18px;
+  padding: 11px 14px;
+  border-radius: var(--radius-m);
+  background: var(--tint-teal);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.si-otp-number b {
+  font-variant-numeric: tabular-nums;
+}
+
+.si-main .field input.si-otp-code {
+  font-size: 22px;
+  letter-spacing: .4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.si-otp-meta {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.si-otp-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
 .si-notice h1 {
   font-size: 26px;
   line-height: 1.2;
