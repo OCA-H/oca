@@ -2,14 +2,23 @@ import "server-only";
 import { HttpError } from "./httpError";
 
 // Files in Supabase Storage, through its REST API, for any feature that stores uploads.
-// Everything goes in one private bucket (STORAGE_BUCKET, "oldcolumbans" by default), organised by path,
-// e.g. users/{id}/profile/profile.jpg. Nothing in it is public: files are read back through our
-// own API routes, which check who is asking first. The bucket is created on first use.
+// Two buckets, organised by path:
+// - `storage` (STORAGE_BUCKET, "oldcolumbans" by default) is private: profile photos, payment
+//   receipts and anything else only some people may see. Its files are read back through our own
+//   API routes, which check who is asking first.
+// - `publicStorage` (PUBLIC_STORAGE_BUCKET, "<STORAGE_BUCKET>-public" by default) is public: the
+//   images, videos and documents the public pages show, and shop photos. Anyone can read a file
+//   from it by its address, which never changes, so browsers and Supabase's CDN keep each file for
+//   good instead of fetching it again (every download counts against Supabase's egress quota).
+// Each bucket is created on first use.
 //
 // Each environment keeps to its own top-level folder (STORAGE_ROOT: "dev" or "production"), so a
 // feature's path users/5/profile/profile.jpg is stored as dev/users/5/... or production/users/5/...
 // Callers and the database only ever see the path without it; this class adds it on every call.
 // Settings: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (see .env.example).
+
+/** Cache-Control for files whose name is never reused: browsers and the CDN may keep them for a year. */
+export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
 export interface StoredFile {
   body: ReadableStream<Uint8Array>;
@@ -49,10 +58,17 @@ function assertSafePath(path: string) {
   }
 }
 
+const privateBucket = () => process.env.STORAGE_BUCKET || "oldcolumbans";
+
 export class FileStorage {
+  /**
+   * @param isPublic whether anyone may read the bucket's files by address (see publicUrl). Only
+   *   decides how the bucket is created; an existing bucket keeps its setting.
+   */
   constructor(
-    private readonly bucket = process.env.STORAGE_BUCKET || "oldcolumbans",
-    private readonly root = storageRoot()
+    private readonly bucket = privateBucket(),
+    private readonly root = storageRoot(),
+    private readonly isPublic = false
   ) {}
 
   /** Where a caller's path really lives: inside this environment's folder. */
@@ -87,7 +103,7 @@ export class FileStorage {
     throw new HttpError(502, "We could not reach file storage. Please try again in a minute.");
   }
 
-  /** Creates the bucket, private, the first time this server touches it. */
+  /** Creates the bucket (public or private, as constructed) the first time this server touches it. */
   async ensureBucket(): Promise<void> {
     if (readyBuckets.has(this.bucket)) return;
     const found = await this.request(`/bucket/${encodeURIComponent(this.bucket)}`);
@@ -95,7 +111,7 @@ export class FileStorage {
       const created = await this.request("/bucket", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: this.bucket, name: this.bucket, public: false }),
+        body: JSON.stringify({ id: this.bucket, name: this.bucket, public: this.isPublic }),
       });
       // 409 / "already exists": another request created it first, which is fine.
       if (!created.ok && created.status !== 409 && !(await created.clone().text()).includes("already exists")) {
@@ -183,6 +199,18 @@ export class FileStorage {
     };
   }
 
+  /**
+   * The lasting address anyone can read the file at `path` from, in a public bucket; no request is
+   * made, so it does not say whether the file exists. With `download`, Supabase sends it as an
+   * attachment under that name (true: its own name). Range requests work on it, so videos stream.
+   */
+  publicUrl(path: string, download?: string | true): string {
+    if (!this.isPublic) throw new Error(`Bucket "${this.bucket}" is private: use createSignedUrl.`);
+    const url = new URL(`${this.config.url}/storage/v1/object/public/${encodeURIComponent(this.bucket)}/${encodePath(this.key(path))}`);
+    if (download) url.searchParams.set("download", download === true ? "" : download);
+    return url.toString();
+  }
+
   /** Names of the files directly inside `folder` (no trailing slash). */
   async list(folder: string): Promise<string[]> {
     return (await this.listFiles(folder)).map((file) => file.name);
@@ -232,5 +260,8 @@ export class FileStorage {
   }
 }
 
-/** The app's bucket, in this environment's folder. Features use their own folder within it, e.g. users/{id}/... */
+/** The private bucket, in this environment's folder. Features use their own folder within it, e.g. users/{id}/... */
 export const storage = new FileStorage();
+
+/** The public bucket, for files the public pages show (site/..., shop/products/...). */
+export const publicStorage = new FileStorage(process.env.PUBLIC_STORAGE_BUCKET || `${privateBucket()}-public`, storageRoot(), true);

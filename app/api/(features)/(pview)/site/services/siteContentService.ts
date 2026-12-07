@@ -3,8 +3,9 @@ import crypto from "node:crypto";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { DB_FALLBACK_LIFE } from "@/app/api/core/cacheLifetimes";
 import { HttpError } from "@/app/api/core/httpError";
-import { storage } from "@/app/api/core/storage";
-import { assertUploadSize, detectUploadKind, wrongUploadKind, type FileKind, type UploadRules } from "@/app/api/core/fileUpload";
+import { publicStorage } from "@/app/api/core/storage";
+import { optimizeStoredImage } from "@/app/api/core/imageOptimizer";
+import { IMAGE_KINDS, assertUploadSize, detectUploadKind, wrongUploadKind, type FileKind, type UploadRules } from "@/app/api/core/fileUpload";
 import { SiteContentRepository } from "../repository/siteContentRepository";
 import type { PageContentMap, PageSectionKey } from "../schema/pageSections";
 import { SECTION_SPECS, SITE_SECTION_KEYS, sectionSpec, type CommitteeContent, type HomeGalleryContent, type HomeNoticeItem, type HomeNoticesContent, type HomeSocialContent, type ContactDetailsContent, type EmailSettingsContent, type EventDinnerContent, type EventGolfContent, type MembershipFeeContent, type EventLunchContent, type EventSportsContent, type HomeContent, type SectionSpec, type SiteSectionKey } from "../schema/sectionSpecs";
@@ -14,7 +15,10 @@ import { splitEmails, validateSection } from "./sectionValidator";
 /** Every cached read of site content carries this tag, so a save refreshes the pages showing it. */
 export const SITE_CONTENT_TAG = "site-content";
 
-/** Uploaded section images live in storage under site/, e.g. site/home/events/<random>.jpg. */
+/**
+ * Uploaded section files live in the public bucket under site/, e.g. site/home/events/<random>.webp:
+ * the public pages show them, so anyone may read them, and their lasting address lets browsers keep them.
+ */
 const MEDIA_FOLDER = "site";
 /** The public address that serves those files; see /api/site/media. */
 const MEDIA_URL = "/api/site/media";
@@ -282,14 +286,15 @@ export class SiteContentService {
   async startMediaUpload(key: string, kind: FileKind): Promise<{ uploadUrl: string; name: string; contentType: string }> {
     const folder = this.mediaFolder(key);
     const name = `${crypto.randomBytes(12).toString("hex")}.${kind.extension}`;
-    const uploadUrl = await storage.createSignedUploadUrl(`${MEDIA_FOLDER}/${folder}/${name}`);
+    const uploadUrl = await publicStorage.createSignedUploadUrl(`${MEDIA_FOLDER}/${folder}/${name}`);
     return { uploadUrl, name, contentType: kind.contentType };
   }
 
   /**
    * Checks a file the browser uploaded after startMediaUpload, by its real size and first bytes
    * against `rules`, and returns its public address. A file that fails is deleted; the problem
-   * comes back as a 400 on `field`.
+   * comes back as a 400 on `field`. A photo is then shrunk to a WebP (see imageOptimizer), so the
+   * address that comes back may end in .webp whatever was uploaded.
    */
   async finishMediaUpload(key: string, name: string, field: string, rules: UploadRules): Promise<{ url: string }> {
     const folder = this.mediaFolder(key);
@@ -298,20 +303,23 @@ export class SiteContentService {
       throw HttpError.badRequest("That upload is not one we started.");
     }
     const path = `${MEDIA_FOLDER}/${folder}/${name}`;
-    const head = await storage.download(path, "bytes=0-15");
+    const head = await publicStorage.download(path, "bytes=0-15");
     if (!head) throw HttpError.badRequest(`The ${rules.label} did not finish uploading. Please try again.`, { [field]: "Upload failed." });
 
     const bytes = new Uint8Array(await new Response(head.body).arrayBuffer());
     const total = head.contentRange?.match(/\/(\d+)$/)?.[1];
+    let kind: FileKind;
     try {
       assertUploadSize(total ? Number(total) : (head.size ?? bytes.length), field, rules);
       // Its bytes must be the kind its name says, so it is served with the right type.
-      if (detectUploadKind(bytes, field, rules).extension !== extension) throw wrongUploadKind(field, rules);
+      kind = detectUploadKind(bytes, field, rules);
+      if (kind.extension !== extension) throw wrongUploadKind(field, rules);
     } catch (error) {
-      await storage.remove([path]).catch(() => {});
+      await publicStorage.remove([path]).catch(() => {});
       throw error;
     }
-    return { url: `${MEDIA_URL}/${folder}/${name}` };
+    const stored = IMAGE_KINDS.includes(kind) ? await optimizeStoredImage(publicStorage, `${MEDIA_FOLDER}/${folder}`, name) : name;
+    return { url: `${MEDIA_URL}/${folder}/${stored}` };
   }
 
   /**
@@ -326,7 +334,7 @@ export class SiteContentService {
     });
     if (names.length === 0) return;
     const used = await this.usedMedia();
-    await storage.remove(names.filter((name) => !used.has(name)).map((name) => `${MEDIA_FOLDER}/${name}`));
+    await publicStorage.remove(names.filter((name) => !used.has(name)).map((name) => `${MEDIA_FOLDER}/${name}`));
   }
 
   /**
@@ -340,12 +348,12 @@ export class SiteContentService {
     const used = await this.usedMedia();
     const replaced = previous ? mediaPaths(previous) : new Set<string>();
     const cutoff = Date.now() - UNSAVED_UPLOAD_GRACE_MS;
-    const unused = (await storage.listFiles(`${MEDIA_FOLDER}/${folder}`)).filter(({ name, createdAt }) => {
+    const unused = (await publicStorage.listFiles(`${MEDIA_FOLDER}/${folder}`)).filter(({ name, createdAt }) => {
       const path = `${folder}/${name}`;
       if (!UPLOAD_NAME.test(name) || used.has(path)) return false;
       return replaced.has(path) || (createdAt !== null && createdAt.getTime() < cutoff);
     });
-    await storage.remove(unused.map(({ name }) => `${MEDIA_FOLDER}/${folder}/${name}`));
+    await publicStorage.remove(unused.map(({ name }) => `${MEDIA_FOLDER}/${folder}/${name}`));
   }
 
   /** Every uploaded file any saved section uses, as "home/hangout/<name>". Across sections, in case one links another's file. */
@@ -360,15 +368,16 @@ export class SiteContentService {
   }
 
   /**
-   * Where the browser can fetch an uploaded section file straight from storage (by the path after
-   * /api/site/media/), valid for `expiresIn` seconds, or null if there is no such file. With
-   * `download`, the file comes as an attachment, for "Download" links.
+   * The lasting public address of an uploaded section file (by the path after /api/site/media/),
+   * or null if the path is not one of ours. It does not check that the file exists: storage
+   * answers 404 for one that does not. With `download`, the file comes as an attachment, for
+   * "Download" links.
    */
-  async getMediaUrl(segments: string[], expiresIn: number, download = false): Promise<string | null> {
+  getMediaUrl(segments: string[], download = false): string | null {
     if (segments.length < 2 || segments.length > 4 || !segments.every((s) => SAFE_SEGMENT.test(s) && !s.includes(".."))) {
       return null;
     }
-    return storage.createSignedUrl(`${MEDIA_FOLDER}/${segments.join("/")}`, expiresIn, download || undefined);
+    return publicStorage.publicUrl(`${MEDIA_FOLDER}/${segments.join("/")}`, download || undefined);
   }
 
   private findSpec(key: string): SectionSpec {

@@ -14,7 +14,8 @@
     "admin:create": "node scripts/create-admin.mjs",
     "seed:birthdays": "node scripts/seed-birthdays.mjs",
     "email:icons": "node scripts/build-email-icons.mjs",
-    "legacy:import": "node scripts/legacy-import/index.mjs"
+    "legacy:import": "node scripts/legacy-import/index.mjs",
+    "media:public": "node scripts/media-to-public.mjs"
   },
   "dependencies": {
     "@vercel/speed-insights": "^2.0.0",

@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { DB_FALLBACK_LIFE } from "@/app/api/core/cacheLifetimes";
 import { HttpError, type FieldErrors } from "@/app/api/core/httpError";
-import { storage } from "@/app/api/core/storage";
+import { publicStorage } from "@/app/api/core/storage";
+import { optimizeStoredImage } from "@/app/api/core/imageOptimizer";
 import { isUniqueViolation } from "@/app/api/core/baseRepository";
 import { IMAGE_KINDS, assertUploadSize, detectUploadKind, wrongUploadKind, type FileKind, type UploadRules } from "@/app/api/core/fileUpload";
 import {
@@ -20,7 +21,7 @@ import type { NewShopProductRow, ShopProductRow } from "../schema/shopProductSch
 /** Every cached read of the range carries this tag, so saving a product refreshes the shop. */
 export const SHOP_PRODUCTS_TAG = "shop-products";
 
-/** Product photos live in storage under shop/products/<random name>. */
+/** Product photos live in the public bucket under shop/products/<random name>, readable by anyone at a lasting address. */
 const MEDIA_FOLDER = "shop/products";
 /** The public address that serves them; see /api/shop/media. */
 export const SHOP_MEDIA_URL = "/api/shop/media";
@@ -245,16 +246,19 @@ export class ShopProductService {
    */
   async startImageUpload(kind: FileKind): Promise<{ uploadUrl: string; name: string; contentType: string }> {
     const name = `${crypto.randomBytes(12).toString("hex")}.${kind.extension}`;
-    const uploadUrl = await storage.createSignedUploadUrl(`${MEDIA_FOLDER}/${name}`);
+    const uploadUrl = await publicStorage.createSignedUploadUrl(`${MEDIA_FOLDER}/${name}`);
     return { uploadUrl, name, contentType: kind.contentType };
   }
 
-  /** Checks an uploaded photo's real size and first bytes, and returns its address. A bad file is deleted. */
+  /**
+   * Checks an uploaded photo's real size and first bytes, shrinks it to a WebP (see imageOptimizer),
+   * and returns its address, which may end in .webp whatever was uploaded. A bad file is deleted.
+   */
   async finishImageUpload(name: string): Promise<{ url: string }> {
     if (!UPLOAD_NAME.test(name)) throw HttpError.badRequest("That upload is not one we started.");
     const extension = name.split(".").pop();
     const path = `${MEDIA_FOLDER}/${name}`;
-    const head = await storage.download(path, "bytes=0-15");
+    const head = await publicStorage.download(path, "bytes=0-15");
     if (!head) throw HttpError.badRequest("The photo did not finish uploading. Please try again.", { images: "Upload failed." });
 
     const bytes = new Uint8Array(await new Response(head.body).arrayBuffer());
@@ -263,16 +267,16 @@ export class ShopProductService {
       assertUploadSize(total ? Number(total) : (head.size ?? bytes.length), "images", SHOP_IMAGE_RULES);
       if (detectUploadKind(bytes, "images", SHOP_IMAGE_RULES).extension !== extension) throw wrongUploadKind("images", SHOP_IMAGE_RULES);
     } catch (error) {
-      await storage.remove([path]).catch(() => {});
+      await publicStorage.remove([path]).catch(() => {});
       throw error;
     }
-    return { url: `${SHOP_MEDIA_URL}/${name}` };
+    return { url: `${SHOP_MEDIA_URL}/${await optimizeStoredImage(publicStorage, MEDIA_FOLDER, name)}` };
   }
 
-  /** A signed storage address for a product photo, or null if there is no such file. */
-  async getImageUrl(name: string, expiresIn: number): Promise<string | null> {
+  /** The lasting public address of a product photo, or null if the name is not one of ours. It does not check that the file exists. */
+  getImageUrl(name: string): string | null {
     if (!UPLOAD_NAME.test(name)) return null;
-    return storage.createSignedUrl(`${MEDIA_FOLDER}/${name}`, expiresIn);
+    return publicStorage.publicUrl(`${MEDIA_FOLDER}/${name}`);
   }
 
   /**
@@ -283,11 +287,11 @@ export class ShopProductService {
     const used = new Set((await this.repository.usedImages()).map(imageName).filter(Boolean));
     const gone = new Set(removed.map(imageName).filter(Boolean));
     const cutoff = Date.now() - UNSAVED_UPLOAD_GRACE_MS;
-    const unused = (await storage.listFiles(MEDIA_FOLDER)).filter(({ name, createdAt }) => {
+    const unused = (await publicStorage.listFiles(MEDIA_FOLDER)).filter(({ name, createdAt }) => {
       if (!UPLOAD_NAME.test(name) || used.has(name)) return false;
       return gone.has(name) || (createdAt !== null && createdAt.getTime() < cutoff);
     });
-    await storage.remove(unused.map(({ name }) => `${MEDIA_FOLDER}/${name}`));
+    await publicStorage.remove(unused.map(({ name }) => `${MEDIA_FOLDER}/${name}`));
   }
 
   private async find(id: number): Promise<ShopProductRow> {

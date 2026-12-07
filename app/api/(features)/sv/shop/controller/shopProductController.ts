@@ -6,10 +6,9 @@ import { ShopProductService } from "../services/shopProductService";
 
 type ImageContext = { params: Promise<{ name: string }> };
 
-/** How long a signed storage address for a product photo stays valid: a week. */
-const IMAGE_LINK_LIFE = 7 * 24 * 60 * 60;
-/** How long browsers and the CDN keep the redirect to it: a day, well inside the link's week. */
-const IMAGE_REDIRECT_CACHE = 24 * 60 * 60;
+/** How long browsers (a week) and Vercel's CDN (a year, until the next deploy) keep the redirect; its target never changes. */
+const IMAGE_REDIRECT_CACHE = `public, max-age=${7 * 24 * 60 * 60}`;
+const IMAGE_REDIRECT_CDN_CACHE = `public, max-age=${365 * 24 * 60 * 60}`;
 
 export class ShopProductController extends BaseController {
   constructor(private readonly service: ShopProductService) {
@@ -18,17 +17,19 @@ export class ShopProductController extends BaseController {
 
   /**
    * GET /api/shop/media/{name}
-   * Public: a product photo. Redirects to a signed address on storage, so the photo downloads
-   * straight from Supabase rather than through our functions. Every upload gets a new name, so an
-   * address always means the same photo.
+   * Public: a product photo. Redirects to its lasting address in the public storage bucket, so the
+   * photo downloads straight from Supabase rather than through our functions, and browsers keep it.
+   * Every upload gets a new name, so an address always means the same photo.
    */
   getImage = (_request: Request, context: ImageContext) =>
     this.handle(async () => {
       const { name } = await context.params;
-      const url = await this.service.getImageUrl(name, IMAGE_LINK_LIFE);
+      const url = this.service.getImageUrl(name);
       if (!url) throw HttpError.notFound("No such photo.");
-      const cache = `public, max-age=${IMAGE_REDIRECT_CACHE}`;
-      return new Response(null, { status: 307, headers: { Location: url, "Cache-Control": cache, "CDN-Cache-Control": cache } });
+      return new Response(null, {
+        status: 307,
+        headers: { Location: url, "Cache-Control": IMAGE_REDIRECT_CACHE, "CDN-Cache-Control": IMAGE_REDIRECT_CDN_CACHE },
+      });
     });
 }
 
