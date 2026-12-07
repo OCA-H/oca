@@ -42,7 +42,7 @@ export function useForgotPasswordHandler() {
     setError(null);
   };
 
-  /** A texted code was accepted: set the new password on the usual reset page, with its token. */
+  /** An emailed code was accepted: set the new password on the usual reset page, with its token. */
   const handleOtpVerified = (result: OtpResult) => {
     const token = result.data?.resetToken;
     if (!token) throw new Error('We could not start the password reset. Please try again.');

@@ -8,7 +8,7 @@ interface SignInMethodTabsProps<T extends string> {
   disabled?: boolean;
 }
 
-/** Two ways to do the same thing, e.g. sign in with a password or with a texted code. */
+/** Two ways to do the same thing, e.g. sign in with a password or with an emailed code. */
 export function SignInMethodTabs<T extends string>({ label, options, value, onChange, disabled }: SignInMethodTabsProps<T>) {
   return (
     <div className="si-tabs" role="tablist" aria-label={label}>

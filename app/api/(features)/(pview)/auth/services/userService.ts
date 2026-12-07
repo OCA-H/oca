@@ -2,13 +2,13 @@ import "server-only";
 import crypto from "node:crypto";
 import { HttpError } from "@/app/api/core/httpError";
 import { Mailer } from "@/app/api/core/mailer";
-import { Sms } from "@/app/api/core/sms";
-import { parsePhone, type ParsedPhone } from "@/app/api/core/phoneNumber";
 import { getContactDetails } from "@/app/api/(features)/(pview)/site/services/siteContentService";
 import { UserRepository } from "../repository/userRepository";
 import { PasswordResetRepository } from "../repository/passwordResetRepository";
+import { LoginCodeRepository } from "../repository/loginCodeRepository";
 import type { User, SafeUser } from "../schema/userSchema";
 import { passwordResetEmail } from "./passwordResetEmail";
+import { loginCodeEmail } from "./loginCodeEmail";
 import { verifyPassword, hashPassword, createSessionToken, type SessionUser, type SignInMethod } from "@/app/api/core/auth";
 
 const RESET_LINK_TTL_MINUTES = 30;
@@ -21,13 +21,27 @@ const MIN_PASSWORD_LENGTH = 8;
  */
 const CAN_SEED_DEMO_USERS = process.env.NODE_ENV !== "production";
 
-/** What a code sent by text is used for. */
+/** What an emailed one-time code is used for. */
 export type OtpPurpose = "sign-in" | "reset";
 
-const INVALID_PHONE = "Please enter a valid mobile number.";
+const OTP_TTL_MINUTES = 10;
+/** Wrong tries before a code stops working and a new one must be requested. */
+const OTP_MAX_ATTEMPTS = 5;
+/** Stops the form being used to flood a member's inbox. */
+const OTP_RESEND_COOLDOWN_SECONDS = 30;
 const WRONG_CODE = "That code is incorrect or has expired. Please check it, or request a new one.";
 
 const hashResetToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+/** "prince.raj@oyela.in" → "pr••••••@oyela.in": enough to recognise, not enough to copy. */
+export function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return email;
+  const shown = local.slice(0, Math.min(2, Math.max(1, local.length - 1)));
+  return `${shown}${"•".repeat(Math.max(3, local.length - shown.length))}@${domain}`;
+}
+
+/** Salted with the user id, so the same 6 digits hash differently for every member. */
+const hashOtp = (userId: number, code: string) => crypto.createHash("sha256").update(`${userId}:${code}`).digest("hex");
 
 export function toSafeUser(user: User): SafeUser {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -61,7 +75,8 @@ export function toSessionUser(user: User, signInMethod?: SignInMethod): SessionU
 export class UserService {
   constructor(
     private readonly repository: UserRepository,
-    private readonly resets: PasswordResetRepository
+    private readonly resets: PasswordResetRepository,
+    private readonly codes: LoginCodeRepository
   ) {}
 
   /**
@@ -112,55 +127,65 @@ export class UserService {
   }
 
   /**
-   * The member a mobile number belongs to: the one active account whose saved mobile is this
-   * number. Null when no account, or more than one, has it.
+   * The member a one-time code would go to: the active account matching the member ID, user ID,
+   * email or mobile, with an email on file. Throws with a message the form can show otherwise.
    */
-  private async findByPhone(phone: ParsedPhone): Promise<{ user: User | null; shared: boolean }> {
-    const matches = await this.repository.findByMobileKey(phone.e164);
-    return { user: matches.length === 1 ? matches[0] : null, shared: matches.length > 1 };
-  }
-
-  /** Reads the number from a form, or rejects it as not a real number. */
-  parseMobile(callingCode: string, number: string): ParsedPhone {
-    const phone = parsePhone(number, callingCode);
-    if (!phone) throw HttpError.badRequest(INVALID_PHONE, { mobile: INVALID_PHONE });
-    return phone;
-  }
-
-  /**
-   * Texts a one-time code to the number if it belongs to exactly one active member. Does nothing,
-   * silently, otherwise, so callers can always answer the same way and the form cannot be used to
-   * find out who is a member. Twilio limits how often one number can be sent codes.
-   */
-  async sendOtp(phone: ParsedPhone): Promise<void> {
+  async findOtpRecipient(identifier: string): Promise<User & { email: string }> {
     if (CAN_SEED_DEMO_USERS && (await this.repository.count()) === 0) {
       await this.repository.seedDefaultUsers();
     }
-    const { user, shared } = await this.findByPhone(phone);
-    if (!user || user.status !== "active") {
-      // Development only: production must not say whose number it is, even in its logs.
-      if (CAN_SEED_DEMO_USERS) {
-        const why = shared ? "is on more than one account" : user ? `belongs to a ${user.status} account` : "is not on any account";
-        console.log(`[sms] No code sent: ${phone.e164} ${why}.`);
-      }
-      return;
+    const user = await this.repository.findByIdentifier(identifier);
+    if (!user) throw HttpError.notFound("No member account matches these details.");
+    if (user.status === "pending") {
+      throw HttpError.forbidden("Your membership is awaiting verification by the OCA Secretariat. We will email you once it is approved.");
     }
-    await Sms.sendCode(phone.e164);
+    if (user.status !== "active") {
+      throw HttpError.forbidden("Your account is currently inactive. Please contact the OCA Secretariat.");
+    }
+    if (!user.email) {
+      throw HttpError.badRequest("This account has no email address. Please sign in with your password or contact the OCA Secretariat.");
+    }
+    return user as User & { email: string };
   }
 
-  /** Checks a texted code and returns the member it proves the number belongs to. */
-  private async verifyOtp(phone: ParsedPhone, code: string): Promise<User> {
-    if (!/^\d{4,10}$/.test(code)) throw HttpError.badRequest(WRONG_CODE, { code: WRONG_CODE });
-    if (!(await Sms.checkCode(phone.e164, code))) throw HttpError.unauthorized(WRONG_CODE);
+  /** Emails a one-time code to the member, unless one was sent moments ago. */
+  async sendOtp(user: User & { email: string }, purpose: OtpPurpose, baseUrl: string): Promise<void> {
+    const latest = await this.codes.findLatestForUser(user.id);
+    if (latest && Date.now() - latest.createdAt.getTime() < OTP_RESEND_COOLDOWN_SECONDS * 1000) return;
 
-    // The code proves the number is theirs, so from here it is safe to say what is wrong.
-    const { user, shared } = await this.findByPhone(phone);
-    if (shared) {
-      throw HttpError.forbidden(
-        "This mobile number is on more than one account. Please sign in with your Member ID and password, or contact the OCA Secretariat."
-      );
+    const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+    await this.codes.createForUser(user.id, hashOtp(user.id, code), new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000));
+    // Never copied to the Email settings CC list: anyone holding this code can sign in.
+    await Mailer.send(
+      loginCodeEmail({
+        to: user.email,
+        name: user.fullName,
+        code,
+        purpose,
+        expiresInMinutes: OTP_TTL_MINUTES,
+        baseUrl,
+        contact: await getContactDetails(),
+      })
+    );
+  }
+
+  /** Checks an emailed code and returns the member it was sent to. The code works once. */
+  private async verifyOtp(identifier: string, code: string): Promise<User> {
+    if (!/^\d{6}$/.test(code)) throw HttpError.badRequest(WRONG_CODE, { code: WRONG_CODE });
+
+    const user = await this.repository.findByIdentifier(identifier);
+    const open = user ? await this.codes.findOpenForUser(user.id) : null;
+    if (!user || !open) throw HttpError.unauthorized(WRONG_CODE);
+
+    const expected = Buffer.from(open.codeHash, "hex");
+    const given = Buffer.from(hashOtp(user.id, code), "hex");
+    if (!crypto.timingSafeEqual(expected, given)) {
+      await this.codes.recordWrongAttempt(open, OTP_MAX_ATTEMPTS);
+      throw HttpError.unauthorized(WRONG_CODE);
     }
-    if (!user) throw HttpError.unauthorized(WRONG_CODE);
+    if (!(await this.codes.consume(open))) throw HttpError.unauthorized(WRONG_CODE);
+
+    // The code proves the inbox is theirs, so from here it is safe to say what is wrong.
     if (user.status === "pending") {
       throw HttpError.forbidden("Your membership is awaiting verification by the OCA Secretariat. We will email you once it is approved.");
     }
@@ -170,21 +195,21 @@ export class UserService {
     return user;
   }
 
-  /** Signs in with a texted code instead of a password. */
-  async signInWithOtp(phone: ParsedPhone, code: string): Promise<{ user: SafeUser; token: string }> {
-    const user = await this.verifyOtp(phone, code);
+  /** Signs in with an emailed code instead of a password. */
+  async signInWithOtp(identifier: string, code: string): Promise<{ user: SafeUser; token: string }> {
+    const user = await this.verifyOtp(identifier, code);
     await this.repository.updateLastLogin(user.id);
-    // "mobile": the profile then keeps the mobile number fixed, as it is what proved who they are.
-    const token = await createSessionToken(toSessionUser(user, "mobile"));
+    // "email": the profile then keeps the email fixed, as it is what proved who they are.
+    const token = await createSessionToken(toSessionUser(user, "email"));
     return { user: toSafeUser(user), token };
   }
 
   /**
-   * Swaps a texted code for a password reset token, the same kind an emailed link carries, so the
+   * Swaps an emailed code for a password reset token, the same kind an emailed link carries, so the
    * member sets their new password on the usual reset page.
    */
-  async resetTokenFromOtp(phone: ParsedPhone, code: string): Promise<string> {
-    const user = await this.verifyOtp(phone, code);
+  async resetTokenFromOtp(identifier: string, code: string): Promise<string> {
+    const user = await this.verifyOtp(identifier, code);
     const token = crypto.randomBytes(32).toString("hex");
     await this.resets.createForUser(
       user.id,
