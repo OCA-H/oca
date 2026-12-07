@@ -36,8 +36,9 @@ export const DashboardPage: React.FC<{ ctx: OaContext }> = ({ ctx }) => {
     ['dinner-bookings', 'Dinner Bookings', 'ticket', ''],
     ['golf-bookings', 'Golf Bookings', 'ticket', ''],
     ['contributions', 'Contributions', 'rupee', ''],
-    ['shop-orders', 'Shop Orders', 'bag', ''],
-    ['shop-products', 'Shop Products', 'tag', productsSub],
+    // Shop hidden for now.
+    // ['shop-orders', 'Shop Orders', 'bag', ''],
+    // ['shop-products', 'Shop Products', 'tag', productsSub],
     // ['news-notices', 'News & Notices', 'megaphone', ''],
     ['hangout', 'OCA Hangout', 'camera', ''],
     ['gallery', 'Our Gallery', 'image', ''],

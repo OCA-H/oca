@@ -198,8 +198,8 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
                 <Link href={ROUTES.REMEMBRANCE} onClick={() => handleLinkClick(ROUTES.REMEMBRANCE)}>Remembrance</Link>
               </div>
             </div>
-            {/* The shop is for members: signed-out visitors are not shown it. */}
-            {isAuthenticated && (
+            {/* Shop hidden for now.
+                        {isAuthenticated && (
               <div className="nav-item">
                 <Link
                   className={`nav-link ${activeNav === 'shop' ? 'active' : ''}`}
@@ -212,6 +212,7 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
                 </Link>
               </div>
             )}
+            */}
             {/* <div className="nav-item">
               <span className="nav-link" data-nav="membership">Membership <svg viewBox="0 0 12 8" fill="none"><path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6"/></svg></span>
               <div className="dropdown">
@@ -232,7 +233,7 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
               nothing blinks and the menu beside it does not move.
             */}
             {actions}
-            {/* The cart, for members, with its count. Items added anywhere fly into it (see flyToCart). */}
+            {/* Cart hidden for now. Items added anywhere fly into it (see flyToCart).
             {isAuthenticated && (
               <Link
                 className="hdr-ic"
@@ -243,12 +244,12 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
                 onClick={() => handleLinkClick(ROUTES.SHOP_CART)}
               >
                 <CartIcon />
-                {/* Keyed by the bump, so each addition starts the bounce again. */}
-                <span key={cart.bump} className={`hdr-badge${cart.bump ? ' bump' : ''}`} hidden={!cart.count}>
+                                <span key={cart.bump} className={`hdr-badge${cart.bump ? ' bump' : ''}`} hidden={!cart.count}>
                   {cart.count}
                 </span>
               </Link>
             )}
+            */}
             <div className={`hdr-auth${revealAuth ? ' hdr-auth--reveal' : ''}`} aria-busy={isAuthLoading}>
               <div className="hdr-auth-sizer" aria-hidden="true">
                 <span className="btn btn-gold btn-sm">Contribute</span>
@@ -382,7 +383,7 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
             <Link className="sub" href={ROUTES.REMEMBRANCE} onClick={() => handleLinkClick(ROUTES.REMEMBRANCE)}>Remembrance</Link>
           </MobileGroup>
 
-          {/* The shop is for members: signed-out visitors are not shown it. */}
+          {/* Shop hidden for now.
           {isAuthenticated && (
             <MobileGroup label="OCA Shop" open={openGroup === 'shop'} onToggle={() => toggleGroup('shop')}>
               <Link className="sub" href={ROUTES.SHOP} onClick={() => handleLinkClick(ROUTES.SHOP)}>Shop</Link>
@@ -390,6 +391,7 @@ export const Header: React.FC<HeaderProps> = ({ activeRoute, actions }) => {
               <Link className="sub" href={ROUTES.SHOP_ORDERS} onClick={() => handleLinkClick(ROUTES.SHOP_ORDERS)}>My orders</Link>
             </MobileGroup>
           )}
+          */}
 
           {/* A signed-in member has no membership to apply for and no sign-in to do. */}
           {!isAuthenticated && (
