@@ -72,6 +72,24 @@ const fillFromProfile = (prev: DonationFormData, profile: MemberProfile, overwri
   return next;
 };
 
+const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+/**
+ * The payable fund a ?fund=<value> link asks for. Matched on the code first; failing that, on the
+ * fund's name, because heads added in the admin panel get a code made from their name
+ * ("Sponsor a teacher" -> "sponsor-a-teacher") while links use the seeded code ("sponsor").
+ */
+const resolveRequestedFund = (list: ContributionFund[], requested: string | null): string | null => {
+  if (!requested) return null;
+  const payable = list.filter((f) => !f.suspended);
+  const wanted = slug(requested);
+  const match =
+    payable.find((f) => f.code === requested) ??
+    payable.find((f) => slug(f.code) === wanted || slug(f.label) === wanted) ??
+    payable.find((f) => slug(f.code).startsWith(`${wanted}-`) || slug(f.label).startsWith(`${wanted}-`));
+  return match?.code ?? null;
+};
+
 /** A fresh form, with the member's details from their profile once it has loaded. */
 const initialFormData = (profile: MemberProfile | null): DonationFormData => {
   const blank: DonationFormData = {
@@ -130,17 +148,23 @@ export function useDonationHandler() {
         setFunds(list);
         setFundsError(null);
         const payable = (code: string | null) => list.some((f) => f.code === code && !f.suspended);
-        // A "Contribute" button on another page (the Teachers Benevolent Fund, a cause) links here
-        // with ?fund=<code>: start with that fund chosen. Otherwise keep the chosen fund if it can
-        // be paid into, else fall back to the first that can.
-        const requested = new URLSearchParams(window.location.search).get('fund');
+        // A "Contribute" button on another page (the Teachers Benevolent Fund, a cause, the dinner's
+        // "Sponsor a teacher") links here with ?fund=<code>: start with that fund chosen. Otherwise
+        // keep the chosen fund if it can be paid into, else fall back to the first that can.
+        const requested = resolveRequestedFund(list, new URLSearchParams(window.location.search).get('fund'));
         setFormData((prev) =>
-          payable(requested)
-            ? { ...prev, fund: requested! }
+          requested
+            ? { ...prev, fund: requested }
             : payable(prev.fund)
               ? prev
               : { ...prev, fund: list.find((f) => !f.suspended)?.code ?? '' }
         );
+        // The form only renders once the funds are in, after the browser tried the #give-form jump.
+        if (requested) {
+          requestAnimationFrame(() =>
+            document.getElementById('give-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          );
+        }
       })
       .catch((error) => {
         if (active) setFundsError(error instanceof Error ? error.message : 'We could not load the funds.');

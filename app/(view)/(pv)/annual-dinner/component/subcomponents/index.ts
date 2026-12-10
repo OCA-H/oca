@@ -9,3 +9,4 @@ export * from './AnnualDinnerHero';
 export * from './AnnualDinnerAbout';
 export * from './AnnualDinnerWhyCome';
 export * from './AnnualDinnerCTA';
+export * from './SponsorOnlyCallout';

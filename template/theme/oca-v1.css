@@ -4962,6 +4962,54 @@ section[id] {
   margin: 0;
 }
 
+.dn-sponsor-only {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding: 20px 22px;
+  border: 1.5px dashed var(--gold);
+  border-radius: var(--radius-m);
+  background: #FFFDF6;
+}
+
+.dn-sponsor-only-t {
+  flex: 1;
+  min-width: 0;
+}
+
+.dn-sponsor-only-t b {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.dn-sponsor-only-t p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+
+.dn-sponsor-only-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width:560px) {
+  .dn-sponsor-only {
+    flex-wrap: wrap;
+  }
+
+  .dn-sponsor-only-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .dn-extras {
   margin-top: 16px;
 }
