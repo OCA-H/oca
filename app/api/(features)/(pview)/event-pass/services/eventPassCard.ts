@@ -81,7 +81,8 @@ const DESIGNS: Record<PassCardDesign, { file: string; fields: Partial<Record<Pas
  */
 export const passCardDesign = (pass: { eventName: string; passId: string; includesSpouse: boolean }): PassCardDesign => {
   if (pass.eventName === "golf-tournament") return pass.includesSpouse ? "golf-couple" : "golf-single";
-  if (pass.passId === "golden") return "golden";
+  // Copies made in the admin panel ("golden-copy", "golden-copy-2") keep the Golden card.
+  if (pass.passId === "golden" || pass.passId.startsWith("golden-")) return "golden";
   return pass.includesSpouse ? "donor-couple" : "donor";
 };
 

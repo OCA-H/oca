@@ -32,7 +32,7 @@ export const AdminView: React.FC = () => {
       <AdminHero />
 
       <section className="mp-shell">
-        <div className="wrap mp-layout">
+        <div className="wrap ad-wide mp-layout">
           <AdminSidebar admin={admin} panel={panel} onShowPanel={showPanel} onSignOut={handleSignOut} isSigningOut={isSigningOut} />
 
           <main className="mp-main">

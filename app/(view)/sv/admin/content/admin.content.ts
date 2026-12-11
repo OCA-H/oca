@@ -43,7 +43,11 @@ export type AdminIconName =
   | "ticket"
   | "mail"
   | "phone"
-  | "rupee";
+  | "rupee"
+  | "copy"
+  | "lock"
+  | "unlock"
+  | "search";
 
 export const SECTION_ICONS: Record<SiteSectionKey, AdminIconName> = {
   "home.ticker": "megaphone",
@@ -343,11 +347,40 @@ export const adminContent = {
       yes: "Save changes",
       busy: "Saving…",
     },
+    switchLabel: "Open for booking",
+    clone: "Clone pass",
+    search: "Search pass name, tier, pass ID or who can book",
+    tierAll: "All tiers",
+    tierLabel: "Tier",
+    filters: [
+      { value: "all", label: "All", icon: null },
+      { value: "open", label: "Open", icon: "unlock" },
+      { value: "locked", label: "Locked", icon: "lock" },
+      { value: "soldout", label: "Sold out", icon: "ban" },
+    ] as const,
+    lockHint: { open: "Open for booking. Click to lock.", locked: "Locked. Click to open for booking." },
+    noMatch: "No passes match your search or filters.",
+    clearFilters: "Clear filters",
+    confirmClone: {
+      title: (label: string) => `Clone ${label}?`,
+      body: "A copy is added with the same price, seats and options. It starts locked with every seat free, so you can change it before opening it for booking.",
+      yes: "Clone pass",
+      busy: "Cloning…",
+    },
+    confirmLock: {
+      title: (label: string) => `Lock ${label}?`,
+      body: "It stays on the page, marked as locked, but nobody can book it until you open it again.",
+      yes: "Lock pass",
+    },
+    confirmUnlock: {
+      title: (label: string) => `Open ${label} for booking?`,
+      body: "Members can choose it and book it straight away.",
+      yes: "Open pass",
+    },
     statusOptions: [
       { value: "active", label: "Open for booking" },
       { value: "locked", label: "Locked (shown, cannot be booked)" },
     ],
-    stats: { seats: "Seats left", sold: "Passes paid for", revenue: "Taken in payments" },
     fields: {
       label: "Name on the site",
       price: "Price (₹)",

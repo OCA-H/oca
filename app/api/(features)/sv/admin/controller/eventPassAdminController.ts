@@ -103,6 +103,16 @@ export class EventPassAdminController extends BaseController {
     })
   );
 
+  /** POST /api/sv/admin/event-passes/{id}/clone: a locked copy of the pass, ready to be edited and opened. */
+  clonePass = withAdminAuth<PassContext>((_request, _admin, _session, context) =>
+    this.handle(async () => {
+      const id = Number((await context.params).id);
+      if (!Number.isInteger(id) || id <= 0) throw HttpError.badRequest("Invalid pass id.");
+      const pass = await eventPassService.cloneFromAdmin(id);
+      return this.ok({ message: `Copied. "${pass.label}" is locked until you open it.`, data: toAdminPass(pass) });
+    })
+  );
+
   /**
    * GET /api/sv/admin/event-pass-bookings?event=golf-tournament&status=paid&q=raj&page=2: one page of
    * the event's bookings, newest first, with the event's totals by payment status.

@@ -33,12 +33,12 @@ export const FormSkeleton: React.FC = () => (
 export const AdminSkeleton: React.FC<{ panel?: AdminPanel }> = ({ panel }) => (
   <div className="mp-loading" aria-busy="true">
     <nav className="crumb" aria-label="Breadcrumb">
-      <div className="wrap">
+      <div className="wrap ad-wide">
         <span>{adminContent.breadcrumb.pageText}</span>
       </div>
     </nav>
     <section className="page-hero mp-hero">
-      <div className="wrap">
+      <div className="wrap ad-wide">
         <div>
           <span className="eyebrow">{adminContent.hero.eyebrow}</span>
           <h1>{adminContent.hero.title}</h1>
@@ -49,7 +49,7 @@ export const AdminSkeleton: React.FC<{ panel?: AdminPanel }> = ({ panel }) => (
       </div>
     </section>
     <section className="mp-shell">
-      <div className="wrap mp-layout">
+      <div className="wrap ad-wide mp-layout">
         <div className="mp-skel-nav">
           <AdminSidebar panel={panel} />
         </div>

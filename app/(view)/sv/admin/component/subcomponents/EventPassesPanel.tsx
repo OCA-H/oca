@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { CustomDropdown } from '@/app/(view)/common/component/CustomDropdown';
 import { adminContent, type AdminPanel, type PassEvent } from '../../content';
 import { useRecordList, usePassEditor } from '../../handler';
 import { adminHelper } from '../../helper';
@@ -35,6 +36,11 @@ const FIELD_GROUPS: { title: string; lead: string; fields: FormField[] }[] = [
   },
 ];
 const ALL_FIELDS = FIELD_GROUPS.flatMap((group) => group.fields);
+
+type PassState = 'open' | 'locked' | 'soldout';
+type PassFilter = (typeof text.filters)[number]['value'];
+/** Locked wins over sold out: a locked pass cannot be booked either way. */
+const passState = (pass: AdminEventPass): PassState => (pass.status === 'locked' ? 'locked' : pass.availableQuantity === 0 ? 'soldout' : 'open');
 const rupees = (value: string) => adminHelper.formatRupees(Number(value));
 
 // The pass form has no images.
@@ -42,9 +48,19 @@ const noUpload = (): string => {
   throw new Error('No uploads here.');
 };
 
-const PassItem: React.FC<{ pass: AdminEventPass; page: string; onSaved: (pass: AdminEventPass) => void }> = ({ pass, page, onSaved }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const editor = usePassEditor(pass, onSaved);
+interface PassItemProps {
+  pass: AdminEventPass;
+  page: string;
+  onSaved: (pass: AdminEventPass) => void;
+  onCloned: (copy: AdminEventPass) => void;
+  /** A pass just cloned starts open, ready to edit. */
+  startOpen?: boolean;
+}
+
+const PassItem: React.FC<PassItemProps> = ({ pass, page, onSaved, onCloned, startOpen = false }) => {
+  const [isOpen, setIsOpen] = useState(startOpen);
+  const editor = usePassEditor(pass, onSaved, onCloned);
+  const isLocked = pass.status === 'locked';
   const bodyId = `ad-pass-${pass.id}`;
   const hasError = Object.keys(editor.fieldErrors).length > 0;
   const isSoldOut = pass.availableQuantity === 0;
@@ -82,7 +98,36 @@ const PassItem: React.FC<{ pass: AdminEventPass; page: string; onSaved: (pass: A
           </span>
           <AdminIcon name="chevron" className="ad-item-chev" />
         </button>
+        <div className="ad-item-tools">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!isLocked}
+            className={`ad-tool ad-tool-lock${isLocked ? ' is-locked' : ''}`}
+            onClick={() => editor.askStatus(isLocked)}
+            disabled={editor.isSaving}
+            aria-label={`${text.switchLabel}: ${pass.label}`}
+            title={isLocked ? text.lockHint.locked : text.lockHint.open}
+          >
+            <AdminIcon name={isLocked ? 'lock' : 'unlock'} />
+          </button>
+          <button
+            type="button"
+            className="ad-tool"
+            onClick={editor.askClone}
+            disabled={editor.isSaving}
+            aria-label={`${text.clone}: ${pass.label}`}
+            title={text.clone}
+          >
+            <AdminIcon name="copy" />
+          </button>
+        </div>
       </div>
+      {!isOpen && editor.error && !editor.pendingStatus && !editor.isConfirming && !editor.isCloning && (
+        <p className="ms-error ad-rec-error" role="alert">
+          {editor.error}
+        </p>
+      )}
 
       {isOpen && (
         <div className="ad-item-body" id={bodyId}>
@@ -208,6 +253,36 @@ const PassItem: React.FC<{ pass: AdminEventPass; page: string; onSaved: (pass: A
           onConfirm={editor.confirmSave}
         />
       )}
+
+      {editor.isCloning && (
+        <AdminConfirmDialog
+          title={text.confirmClone.title(pass.label)}
+          body={text.confirmClone.body}
+          confirmLabel={text.confirmClone.yes}
+          busyLabel={text.confirmClone.busy}
+          isBusy={editor.isSaving}
+          error={editor.error}
+          onCancel={editor.cancelClone}
+          onConfirm={editor.confirmClone}
+        />
+      )}
+
+      {editor.pendingStatus &&
+        (() => {
+          const copy = editor.pendingStatus === 'locked' ? text.confirmLock : text.confirmUnlock;
+          return (
+            <AdminConfirmDialog
+              title={copy.title(pass.label)}
+              body={copy.body}
+              confirmLabel={copy.yes}
+              busyLabel={text.confirm.busy}
+              isBusy={editor.isSaving}
+              error={editor.error}
+              onCancel={editor.cancelStatus}
+              onConfirm={editor.confirmStatus}
+            />
+          );
+        })()}
     </li>
   );
 };
@@ -225,12 +300,51 @@ export const EventPassesPanel: React.FC<EventPassesPanelProps> = ({ passEvent, i
 
   const replace = (saved: AdminEventPass) => setItems((list) => list && list.map((pass) => (pass.id === saved.id ? saved : pass)));
 
-  // Any unlimited pass leaves the event's seats unlimited.
-  const seatsLeft = passes?.some((pass) => pass.availableQuantity === null)
-    ? text.unlimited
-    : (passes?.reduce((total, pass) => total + (pass.availableQuantity ?? 0), 0) ?? 0);
-  const paid = passes?.reduce((total, pass) => total + pass.paid, 0) ?? 0;
-  const revenue = passes?.reduce((total, pass) => total + pass.revenue, 0) ?? 0;
+  // Search and filters work on the loaded list: an event has a few dozen passes at most.
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<PassFilter>('all');
+  const [tier, setTier] = useState('');
+  const tiers = useMemo(() => Array.from(new Set((passes ?? []).map((pass) => pass.tierTitle))).sort(), [passes]);
+  const counts = useMemo(() => {
+    const tally: Record<PassFilter, number> = { all: 0, open: 0, locked: 0, soldout: 0 };
+    for (const pass of passes ?? []) {
+      if (tier && pass.tierTitle !== tier) continue;
+      tally.all += 1;
+      tally[passState(pass)] += 1;
+    }
+    return tally;
+  }, [passes, tier]);
+  const shown = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return (passes ?? []).filter((pass) => {
+      if (tier && pass.tierTitle !== tier) return false;
+      if (filter !== 'all' && passState(pass) !== filter) return false;
+      if (words.length === 0) return true;
+      const haystack = [pass.label, pass.tierTitle, pass.passId, pass.title, pass.batchEligibility, pass.description, String(pass.price)]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return words.every((word) => haystack.includes(word));
+    });
+  }, [passes, search, filter, tier]);
+  const isFiltered = search.trim() !== '' || filter !== 'all' || tier !== '';
+  const clearFilters = () => {
+    setSearch('');
+    setFilter('all');
+    setTier('');
+  };
+
+  // A clone goes straight after the pass it came from, and opens for editing; filters clear so it is in view.
+  const [clonedId, setClonedId] = useState<number | null>(null);
+  const addClone = (sourceId: number) => (copy: AdminEventPass) => {
+    clearFilters();
+    setItems((list) => {
+      if (!list) return list;
+      const at = list.findIndex((pass) => pass.id === sourceId);
+      return at < 0 ? [...list, copy] : [...list.slice(0, at + 1), copy, ...list.slice(at + 1)];
+    });
+    setClonedId(copy.id);
+  };
 
   return (
     <RecordPanelFrame
@@ -250,26 +364,53 @@ export const EventPassesPanel: React.FC<EventPassesPanelProps> = ({ passEvent, i
     >
       {passes && (
         <div className="mp-fade">
-          <dl className="ad-stats">
-            <div className="ad-stat">
-              <dt>{text.stats.seats}</dt>
-              <dd>{seatsLeft}</dd>
-            </div>
-            <div className="ad-stat">
-              <dt>{text.stats.sold}</dt>
-              <dd>{paid}</dd>
-            </div>
-            <div className="ad-stat">
-              <dt>{text.stats.revenue}</dt>
-              <dd>{adminHelper.formatRupees(revenue)}</dd>
-            </div>
-          </dl>
+          {passes.length > 0 && (
+            <>
+              <input className="ad-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={text.search} aria-label={text.search} />
+              <div className="ad-toolbar">
+                <div className="ad-pills" role="group" aria-label="Booking status">
+                  {text.filters.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={`ad-pill${filter === option.value ? ' is-active' : ''}`}
+                      aria-pressed={filter === option.value}
+                      onClick={() => setFilter(option.value)}
+                    >
+                      {option.icon && <AdminIcon name={option.icon} />}
+                      {option.label}
+                      <span className="ad-pill-n">{counts[option.value]}</span>
+                    </button>
+                  ))}
+                </div>
+                {tiers.length > 1 && (
+                  <div className="ad-pass-tierpick">
+                    <CustomDropdown
+                      id={`ad-pass-tier-${passEvent.event}`}
+                      name="tier"
+                      value={tier}
+                      onChange={(value) => setTier(String(value))}
+                      options={[{ value: '', label: text.tierAll }, ...tiers.map((title) => ({ value: title, label: title }))]}
+                      ariaLabel={text.tierLabel}
+                    />
+                  </div>
+                )}
+              </div>
+            </>
+          )}
           {passes.length === 0 ? (
             <p className="mp-hint">{adminContent.records.empty}</p>
+          ) : shown.length === 0 && isFiltered ? (
+            <div className="ad-empty">
+              <p>{text.noMatch}</p>
+              <button type="button" className="ad-pass-clear" onClick={clearFilters}>
+                {text.clearFilters}
+              </button>
+            </div>
           ) : (
             <ul className="ad-items">
-              {passes.map((pass) => (
-                <PassItem key={pass.id} pass={pass} page={passEvent.page} onSaved={replace} />
+              {shown.map((pass) => (
+                <PassItem key={pass.id} pass={pass} page={passEvent.page} onSaved={replace} onCloned={addClone(pass.id)} startOpen={pass.id === clonedId} />
               ))}
             </ul>
           )}

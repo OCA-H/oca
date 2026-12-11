@@ -358,6 +358,10 @@ export const adminService = {
   updatePass: async (id: number, changes: EventPassChanges): Promise<AdminEventPass> =>
     (await adminRequest<{ data: AdminEventPass }>(`/api/sv/admin/event-passes/${id}`, { method: "PATCH", body: changes })).data,
 
+  /** A locked copy of the pass, with every seat free. */
+  clonePass: async (id: number): Promise<AdminEventPass> =>
+    (await adminRequest<{ data: AdminEventPass }>(`/api/sv/admin/event-passes/${id}/clone`, { method: "POST" })).data,
+
   /** One page of an event's bookings, newest first. */
   listBookings: (event: string, query: ListQuery): Promise<PagedList<AdminBooking, PaymentSummary & { oversold: number }>> =>
     adminRequest(`/api/sv/admin/event-pass-bookings?${listParams(query, { event })}`),
