@@ -14,7 +14,9 @@
 // - a photo (JPG, PNG or WebP) is resized to fit 1920 px and re-encoded as WebP, the same as new
 //   uploads (app/api/core/imageOptimizer.ts), and the site content and shop products that use it
 //   are pointed at the .webp. The original is copied too, so pages cached before the switch keep
-//   working; a later save of that section deletes it as unused.
+//   working; a later save of that section deletes it as unused. The WebP is also put in the private
+//   bucket, so a deployment still on the old code (which signs addresses there) shows it too: the
+//   script can run before or after the deploy.
 // - anything else (videos, PDFs, recordings) is copied as it is.
 // It can be run again safely: files are overwritten with the same content. The private bucket is
 // left alone unless --delete-private is given, which deletes the copies moved out of it (run that
@@ -135,9 +137,9 @@ async function download(key) {
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: res.headers.get("content-type") || "application/octet-stream" };
 }
 
-async function upload(key, bytes, contentType) {
+async function upload(key, bytes, contentType, bucket = publicBucket) {
   await check(
-    await storage(`/object/${encodeURIComponent(publicBucket)}/${encodePath(key)}`, {
+    await storage(`/object/${encodeURIComponent(bucket)}/${encodePath(key)}`, {
       method: "POST",
       headers: { "Content-Type": contentType, "x-upsert": "true", "cache-control": IMMUTABLE_CACHE },
       body: new Blob([bytes]),
@@ -195,6 +197,11 @@ for (const { folder, url } of FOLDERS) {
       if (webp) {
         const webpKey = key.replace(/\.[a-z0-9]+$/i, ".webp");
         await upload(webpKey, webp, "image/webp");
+        // For the old code, until the deploy (see the top of this file).
+        if (webpKey !== key) {
+          await upload(webpKey, webp, "image/webp", privateBucket);
+          moved.push(webpKey);
+        }
         kept = webp.length;
         note = `→ ${mb(webp.length)} WebP`;
         if (webpKey !== key) {
