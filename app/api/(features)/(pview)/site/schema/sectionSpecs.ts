@@ -218,6 +218,11 @@ export interface HomeHangoutPost {
   images: HomeHangoutPhoto[];
   /** Video posts: the uploaded video's address. */
   video: string;
+  /**
+   * Video posts: the cover picture shown until the video is played, so the video itself downloads
+   * only for visitors who press play. Taken from the video when it is uploaded; empty on posts saved before.
+   */
+  poster: string;
   /** Video posts: how long the video runs, e.g. "2:14". */
   duration: string;
   name: string;
@@ -662,6 +667,13 @@ export const SECTION_SPECS: SectionSpec[] = [
             required: true,
             heading: "Media",
             hint: VIDEO_HINT,
+            showWhen: { field: "type", equals: "video" },
+          },
+          {
+            key: "poster",
+            label: "Cover picture",
+            type: "image",
+            hint: "Shown until the video is played, so visitors download the video only if they press play. Taken from the video when you upload it; upload another picture to change it.",
             showWhen: { field: "type", equals: "video" },
           },
           {

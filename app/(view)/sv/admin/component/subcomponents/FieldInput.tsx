@@ -19,13 +19,15 @@ interface FieldInputProps {
   onChoose: (file: File, kind?: MediaKind) => string;
   /** Video fields: told how long a newly chosen video runs, e.g. "2:14". */
   onVideoLength?: (length: string) => void;
+  /** Video fields: given a cover picture taken from a newly chosen video (as onChoose's address). */
+  onVideoPoster?: (address: string) => void;
   error?: string;
   /** Spans both columns of the form grid; text areas and images always do. */
   wide?: boolean;
 }
 
 /** One field of a section, drawn from its spec. */
-export const FieldInput: React.FC<FieldInputProps> = ({ field, name, value, onChange, onChoose, onVideoLength, error, wide: forceWide }) => {
+export const FieldInput: React.FC<FieldInputProps> = ({ field, name, value, onChange, onChoose, onVideoLength, onVideoPoster, error, wide: forceWide }) => {
   const id = `ad-${name.replace(/\./g, '-')}`;
   const hintId = `${id}-hint`;
   const text = value === undefined ? '' : String(value);
@@ -81,7 +83,7 @@ export const FieldInput: React.FC<FieldInputProps> = ({ field, name, value, onCh
       break;
     case 'video':
       input = (
-        <VideoField id={id} value={text} onChange={onChange} onChoose={onChoose} onLength={onVideoLength} describedBy={described} invalid={Boolean(error)} />
+        <VideoField id={id} value={text} onChange={onChange} onChoose={onChoose} onLength={onVideoLength} onPoster={onVideoPoster} describedBy={described} invalid={Boolean(error)} />
       );
       break;
     default:

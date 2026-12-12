@@ -94,15 +94,21 @@ const PLAY_ICON = <svg viewBox="0 0 24 24" fill="none"><path d="M8 5v14l11-7L8 5
 const PAUSE_ICON = <svg viewBox="0 0 24 24" fill="none"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>;
 
 /**
- * A video post: the play button, mute button and length over the picture. With an uploaded video,
- * the button plays and pauses it (showing which it will do), a bar along the bottom shows how far
- * it has played, and it pauses itself when scrolled out of view. A clone's buttons stay out of the tab order.
+ * A video post: the play button, mute button and length over its cover picture. Nothing of the
+ * video is fetched until the play button is pressed (every byte of it counts against the storage
+ * quota, and most visitors never play it): until then only the cover shows, or the post's old
+ * still for one saved before covers existed. The first press puts the video in and plays it; after
+ * that the button plays and pauses it (showing which it will do), a bar along the bottom shows how
+ * far it has played, and it pauses itself when scrolled out of view. A clone's buttons stay out
+ * of the tab order.
  */
-function PostVideo({ src, still, duration, clone }: { src: string; still?: HomeHangoutPhoto; duration: string; clone: boolean }) {
+function PostVideo({ src, poster, still, duration, clone }: { src: string; poster: string; still?: HomeHangoutPhoto; duration: string; clone: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const cover = poster || still?.image || '';
 
   useEffect(() => {
     const el = video.current;
@@ -112,9 +118,15 @@ function PostVideo({ src, still, duration, clone }: { src: string; still?: HomeH
     }, { threshold: 0.5 });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [src]);
+  }, [isLoaded, src]);
+
+  // The first press has just put the video in: start it.
+  useEffect(() => {
+    if (isLoaded) video.current?.play().catch(() => setIsPlaying(false));
+  }, [isLoaded]);
 
   const togglePlay = () => {
+    if (!isLoaded) return setIsLoaded(true);
     const el = video.current;
     if (!el) return;
     if (el.paused) el.play().catch(() => setIsPlaying(false));
@@ -128,13 +140,13 @@ function PostVideo({ src, still, duration, clone }: { src: string; still?: HomeH
 
   return (
     <>
-      {src ? (
-        // "#t=0.1" makes browsers that show nothing before playing (iOS Safari) show the first frame.
+      {src && isLoaded ? (
         <video
           ref={video}
           className="tile-img"
-          src={`${src}#t=0.1`}
-          preload="metadata"
+          src={src}
+          poster={cover || undefined}
+          preload="auto"
           playsInline
           muted={isMuted}
           loop
@@ -146,7 +158,7 @@ function PostVideo({ src, still, duration, clone }: { src: string; still?: HomeH
           }}
         />
       ) : (
-        still && <img suppressHydrationWarning className="tile-img" src={still.image} alt={still.imageAlt} loading="lazy" decoding="async" />
+        cover && <img suppressHydrationWarning className="tile-img" src={cover} alt={still?.imageAlt ?? ''} loading="lazy" decoding="async" />
       )}
       <button
         type="button"
@@ -158,13 +170,13 @@ function PostVideo({ src, still, duration, clone }: { src: string; still?: HomeH
       >
         <span>{isPlaying ? PAUSE_ICON : PLAY_ICON}</span>
       </button>
-      {src && (
+      {src && isLoaded && (
         <button className="mute-btn" data-muted={isMuted} aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} tabIndex={clone ? -1 : undefined}>
           {isMuted ? MUTED_ICON : UNMUTED_ICON}
         </button>
       )}
       {duration && <span className="post-duration">{duration}</span>}
-      {src && (
+      {src && isLoaded && (
         <span className="post-progress" aria-hidden="true">
           <span style={{ transform: `scaleX(${progress})` }} />
         </span>
@@ -201,7 +213,7 @@ export const HangoutSection: React.FC<{ content: HomeHangoutContent }> = ({ cont
       >
         <div className={`post-media ${toneAt(i)}`}>
           {post.type === 'video' ? (
-            <PostVideo src={post.video} still={post.images[0]} duration={post.duration} clone={clone} />
+            <PostVideo src={post.video} poster={post.poster ?? ''} still={post.images[0]} duration={post.duration} clone={clone} />
           ) : (
             <>
               <PostPhotos images={post.images} clone={clone} />

@@ -27,6 +27,7 @@ export const ListEditor: React.FC<ListEditorProps> = ({ list, path, items, edito
   const listError = fieldErrors[path];
   const isNested = path !== list.key;
   const hasLength = list.fields.some((field) => field.key === 'duration');
+  const hasPoster = list.fields.some((field) => field.key === 'poster');
   /** The entry's fields in blocks, at each field with a heading (Media, Details); the first may have none. */
   const blocks = adminHelper.fieldBlocks(list.fields, '');
   /** A choice shown as buttons (a post's type) is named in the collapsed entry, e.g. "Post 2 · Video". */
@@ -111,6 +112,8 @@ export const ListEditor: React.FC<ListEditorProps> = ({ list, path, items, edito
                                 onChoose={editor.chooseMedia}
                                 // A newly chosen video fills in the entry's length, when it has one.
                                 onVideoLength={hasLength ? (length) => editor.setItemField(path, index, 'duration', length) : undefined}
+                                // ...and its cover picture, taken from the video, when it has one.
+                                onVideoPoster={hasPoster ? (address) => editor.setItemField(path, index, 'poster', address) : undefined}
                                 error={fieldErrors[`${prefix}${field.key}`]}
                               />
                             ))}
