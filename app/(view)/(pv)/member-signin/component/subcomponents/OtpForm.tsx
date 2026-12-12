@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { PhoneInput } from '@/app/(view)/common/component/PhoneInput';
 import { otpContent } from '../../content';
 import { useOtpHandler, type OtpResult } from '../../handler';
 import type { OtpPurpose } from '../../services';
@@ -15,7 +14,7 @@ interface OtpFormProps {
   disabled?: boolean;
 }
 
-/** Step 1: the member's mobile number. Step 2: the code texted to it. */
+/** Step 1: the member's ID, user ID, email or mobile. Step 2: the code emailed to their account. */
 export const OtpForm: React.FC<OtpFormProps> = ({ idPrefix, purpose, onVerified, disabled }) => {
   const otp = useOtpHandler(purpose, onVerified);
   const content = otpContent;
@@ -23,20 +22,21 @@ export const OtpForm: React.FC<OtpFormProps> = ({ idPrefix, purpose, onVerified,
   const submitText = purpose === 'reset' ? content.resetText : content.signInText;
   const submittingText = purpose === 'reset' ? content.resettingText : content.signingInText;
 
-  if (otp.stage === 'phone') {
+  if (otp.stage === 'identifier') {
     return (
       <form onSubmit={otp.handleSend} noValidate>
         <div className="field">
-          <label htmlFor={`${idPrefix}-mobile`}>{content.mobileLabel}</label>
-          <PhoneInput
-            id={`${idPrefix}-mobile`}
-            name="mobile"
-            value={otp.phone}
-            onChange={otp.setPhone}
+          <label htmlFor={`${idPrefix}-identifier`}>{content.identifierLabel}</label>
+          <input
+            id={`${idPrefix}-identifier`}
+            name="identifier"
+            type="text"
             required
             disabled={disabled}
-            placeholder={content.mobilePlaceholder}
-            autoComplete="tel-national"
+            placeholder={content.identifierPlaceholder}
+            autoComplete="username"
+            value={otp.identifier}
+            onChange={(e) => otp.setIdentifier(e.target.value)}
             aria-invalid={Boolean(otp.error)}
             aria-describedby={otp.error ? errorId : undefined}
           />
@@ -56,11 +56,13 @@ export const OtpForm: React.FC<OtpFormProps> = ({ idPrefix, purpose, onVerified,
   return (
     <form onSubmit={otp.handleVerify} noValidate>
       <p className="si-otp-sent" role="status">
-        {otp.notice}{' '}
         <span className="si-otp-number">
-          {content.sentTo} <b>{otp.phone.code} {otp.phone.number}</b>
+          {content.sentTo} <b>{otp.sentTo}</b>
         </span>{' '}
-        <button type="button" className="si-link" onClick={otp.changeNumber} disabled={otp.isLoading || disabled}>
+        <span className="si-otp-number">
+          {content.forAccount} <b>{otp.identifier.trim()}</b>
+        </span>{' '}
+        <button type="button" className="si-link" onClick={otp.changeIdentifier} disabled={otp.isLoading || disabled}>
           {content.changeNumberText}
         </button>
       </p>

@@ -7,7 +7,7 @@ export const AdminHero: React.FC = () => {
   return (
     <>
       <nav className="crumb" aria-label="Breadcrumb">
-        <div className="wrap">
+        <div className="wrap ad-wide">
           <Link href={breadcrumb.homeHref}>{breadcrumb.homeText}</Link>
           <span className="sep">/</span>
           <Link href={breadcrumb.membersHref}>{breadcrumb.membersText}</Link>
@@ -17,7 +17,7 @@ export const AdminHero: React.FC = () => {
       </nav>
 
       <section className="page-hero mp-hero">
-        <div className="wrap">
+        <div className="wrap ad-wide">
           <div>
             <span className="eyebrow">{hero.eyebrow}</span>
             <h1>{hero.title}</h1>

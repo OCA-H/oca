@@ -10,6 +10,7 @@ import { PassDummyPreview } from './PassDummyPreview';
 import { PassTierGrid } from './PassTierGrid';
 import { PassAddons } from './PassAddons';
 import { PassSubmitSection } from './PassSubmitSection';
+import { SponsorOnlyCallout } from './SponsorOnlyCallout';
 
 interface ChoosePassSectionProps {
   /** Edited in the admin panel; the passes and prices themselves come from the event-pass API. */
@@ -78,6 +79,9 @@ export const ChoosePassSection: React.FC<ChoosePassSectionProps> = ({
             <PassDummyPreview />
           ) : (
             <div className="dn-passes-content">
+              {/* Not attending: sponsor a teacher through the contribution form instead. Shown first so it is seen before choosing a pass. */}
+              <SponsorOnlyCallout />
+
               <form className="cf-form dn-form" id="dinnerForm" onSubmit={handleSubmit} autoComplete="on">
                 <div className="cf-step">
                   <span className="cf-num">1</span>

@@ -35,8 +35,9 @@ const NAV: { route: string; label: string; icon: OaIconName; group?: string }[] 
   { route: 'dinner-bookings', label: 'Dinner Bookings', icon: 'ticket' },
   { route: 'golf-bookings', label: 'Golf Bookings', icon: 'ticket' },
   { route: 'contributions', label: 'Contributions', icon: 'rupee' },
-  { route: 'shop-orders', label: 'Shop Orders', icon: 'bag' },
-  { route: 'shop-products', label: 'Shop Products', icon: 'tag', group: 'Shop' },
+  // Shop hidden from the sidebar for now; the pages still work via #shop-orders and #shop-products (see HIDDEN_ROUTES).
+  // { route: 'shop-orders', label: 'Shop Orders', icon: 'bag' },
+  // { route: 'shop-products', label: 'Shop Products', icon: 'tag', group: 'Shop' },
   // News & Notices is not needed for now; uncomment it (and its case below) to bring it back.
   // { route: 'news-notices', label: 'News & Notices', icon: 'megaphone', group: 'Website' },
   { route: 'hangout', label: 'OCA Hangout', icon: 'camera', group: 'Website' },
@@ -51,7 +52,7 @@ const TITLES: Record<string, string> = {
   'create-admins': 'Create Sub Admins',
 };
 /** Pages that still open by address but are not listed in the sidebar. */
-const HIDDEN_ROUTES = ['create-admins'];
+const HIDDEN_ROUTES = ['create-admins', 'shop-orders', 'shop-products'];
 const ROUTE_SET = new Set([...NAV.map((n) => n.route), ...HIDDEN_ROUTES]);
 
 type Route = { v: string; id: string | null };

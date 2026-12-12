@@ -136,8 +136,13 @@ export const PassTierCard: React.FC<PassTierCardProps> = ({ group, selectedPass,
           {group.passes.map((pass) => {
             const isChecked = selectedPass === pass.passId;
             const isSoldOut = pass.availableQuantity !== null && pass.availableQuantity <= 0;
+            // A locked pass in an open tier is shown but cannot be chosen, like a sold-out one.
+            const isPassLocked = pass.status === 'locked';
+            const isUnavailable = isSoldOut || isPassLocked;
             const leftNote =
-              isSoldOut
+              isPassLocked
+                ? 'Not open yet'
+                : isSoldOut
                 ? 'Sold out'
                 : pass.availableQuantity !== null
                   ? `${pass.availableQuantity} left`
@@ -147,8 +152,8 @@ export const PassTierCard: React.FC<PassTierCardProps> = ({ group, selectedPass,
             return (
               <label
                 key={pass.passId}
-                className={`dn-pass ${isChecked ? 'is-checked' : ''} ${isSoldOut ? 'is-sold-out' : ''}`}
-                style={isSoldOut ? { pointerEvents: 'none', cursor: 'not-allowed', opacity: 0.55 } : undefined}
+                className={`dn-pass ${isChecked ? 'is-checked' : ''} ${isUnavailable ? 'is-sold-out' : ''}`}
+                style={isUnavailable ? { pointerEvents: 'none', cursor: 'not-allowed', opacity: 0.55 } : undefined}
               >
                 <input
                   type="radio"
@@ -156,9 +161,9 @@ export const PassTierCard: React.FC<PassTierCardProps> = ({ group, selectedPass,
                   value={pass.passId}
                   checked={isChecked}
                   onChange={() => {
-                    if (!isSoldOut) onSelectPass(pass.passId);
+                    if (!isUnavailable) onSelectPass(pass.passId);
                   }}
-                  disabled={isSoldOut}
+                  disabled={isUnavailable}
                   required={!selectedPass}
                 />
                 <span className="dn-radio" aria-hidden="true"></span>

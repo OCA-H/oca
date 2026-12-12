@@ -97,7 +97,7 @@ export function useMemberSignInHandler() {
   /**
    * One hand-off, straight to the target: the welcome fades in over the form while the next
    * page is fetched, then replace() moves there, so Back does not return to this form.
-   * Shared by password and texted-code sign-in.
+   * Shared by password and emailed-code sign-in.
    */
   const completeSignIn = async (name: string | undefined) => {
     hasSignedIn.current = true;

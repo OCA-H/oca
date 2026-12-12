@@ -1,24 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEFAULT_DIAL_CODE, type PhoneParts } from '@/app/(view)/common/helper/phone';
 import { otpContent } from '../content';
 import { memberSignInService, type OtpPurpose, type SignInResponse } from '../services';
 
-/** Twilio takes a few seconds to deliver; asking again sooner only replaces the code on its way. */
+/** Email takes a few seconds to arrive; asking again sooner only replaces the code on its way. */
 const RESEND_AFTER_SECONDS = 30;
 
-export type OtpStage = 'phone' | 'code';
+export type OtpStage = 'identifier' | 'code';
 export type OtpResult = SignInResponse & { data?: { resetToken?: string } };
 
-/** Mobile number → texted code → verified: for signing in, or for resetting a password. */
+/** Member ID / user ID / email / mobile → code emailed to the account → verified: for signing in, or for resetting a password. */
 export function useOtpHandler(purpose: OtpPurpose, onVerified: (result: OtpResult) => void | Promise<void>) {
-  const [phone, setPhone] = useState<PhoneParts>({ code: DEFAULT_DIAL_CODE, number: '' });
+  const [identifier, setIdentifier] = useState('');
   const [code, setCode] = useState('');
-  const [stage, setStage] = useState<OtpStage>('phone');
+  const [stage, setStage] = useState<OtpStage>('identifier');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** Where the code went, masked. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
@@ -27,18 +27,18 @@ export function useOtpHandler(purpose: OtpPurpose, onVerified: (result: OtpResul
     return () => clearTimeout(timer);
   }, [resendIn]);
 
-  const mobile = phone.number.trim();
+  const cleanIdentifier = identifier.trim();
 
   const send = async () => {
     setError(null);
-    if (!mobile) {
-      setError(otpContent.errors.noNumber);
+    if (!cleanIdentifier) {
+      setError(otpContent.errors.noIdentifier);
       return;
     }
     setIsLoading(true);
     try {
-      const message = await memberSignInService.sendOtp({ countryCode: phone.code, mobile });
-      setNotice(message);
+      const email = await memberSignInService.sendOtp({ identifier: cleanIdentifier, purpose });
+      setSentTo(email);
       setCode('');
       setStage('code');
       setResendIn(RESEND_AFTER_SECONDS);
@@ -64,7 +64,7 @@ export function useOtpHandler(purpose: OtpPurpose, onVerified: (result: OtpResul
     }
     setIsLoading(true);
     try {
-      const result = await memberSignInService.verifyOtp({ countryCode: phone.code, mobile, code: clean, purpose });
+      const result = await memberSignInService.verifyOtp({ identifier: cleanIdentifier, code: clean, purpose });
       await onVerified(result);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : otpContent.errors.verifyFailed);
@@ -72,28 +72,28 @@ export function useOtpHandler(purpose: OtpPurpose, onVerified: (result: OtpResul
     }
   };
 
-  /** Back to the number, keeping it, to fix a typo. */
-  const changeNumber = () => {
-    setStage('phone');
+  /** Back to the identifier, keeping it, to fix a typo. */
+  const changeIdentifier = () => {
+    setStage('identifier');
     setCode('');
     setError(null);
-    setNotice(null);
+    setSentTo(null);
   };
 
   return {
-    phone,
-    setPhone,
+    identifier,
+    setIdentifier,
     code,
     setCode: (value: string) => setCode(value.replace(/\D/g, '').slice(0, 6)),
     stage,
     isLoading,
     error,
-    notice,
+    sentTo,
     resendIn,
     handleSend,
     handleVerify,
     resend: () => void send(),
-    changeNumber,
+    changeIdentifier,
   };
 }
 

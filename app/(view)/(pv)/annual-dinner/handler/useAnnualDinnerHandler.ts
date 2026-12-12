@@ -62,11 +62,13 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
     const map: Record<string, PassTier> = { ...PASS_OPTIONS };
     for (const p of apiPasses) {
       map[p.passId] = {
-        id: p.passId as PassTier['id'],
+        id: p.passId,
         label: p.label,
         price: p.price,
-        group: p.tierGroup as PassTier['group'],
+        group: p.tierGroup,
         spouse: p.includesSpouse,
+        children: p.allowsChildren,
+        teachers: p.allowsTeacherSponsorship,
       };
     }
     return map;
@@ -80,7 +82,7 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
     return map;
   }, [apiPasses]);
 
-  const currentTier: PassTier | null = selectedPass ? passOptionsMap[selectedPass] || PASS_OPTIONS[selectedPass] : null;
+  const baseTier: PassTier | null = selectedPass ? passOptionsMap[selectedPass] || PASS_OPTIONS[selectedPass] : null;
 
   // Add-on prices come from the pass's metadata, as the server charges them
   const selectedMeta = selectedPass ? passesById[selectedPass]?.metadata : null;
@@ -91,6 +93,8 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
   const teacherPrice = metaPrice('teacherSponsorPrice', TEACHER_PRICE);
   const under12Price = metaPrice('childUnder12Price', UNDER12_PRICE);
   const above12Price = metaPrice('childAbove12Price', ABOVE12_PRICE);
+  // The chosen pass, with the add-on prices it is charged at, so the add-ons show the real prices.
+  const currentTier: PassTier | null = baseTier && { ...baseTier, teacherPrice, under12Price, above12Price };
 
   const summaryLines: SummaryLine[] = [];
   let total = 0;
@@ -99,7 +103,7 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
     summaryLines.push({ label: currentTier.label, amount: currentTier.price });
     total += currentTier.price;
 
-    if (teachers > 0) {
+    if (currentTier.teachers && teachers > 0) {
       const amt = teachers * teacherPrice;
       summaryLines.push({
         label: `Sponsor ${teachers} teacher${teachers === 1 ? '' : 's'}`,
@@ -108,7 +112,7 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
       total += amt;
     }
 
-    if (currentTier.group === 'golden') {
+    if (currentTier.children) {
       if (under12 > 0) {
         const amt = under12 * under12Price;
         summaryLines.push({
@@ -165,10 +169,10 @@ export function useAnnualDinnerHandler(initialPasses: ApiEventPass[] = []) {
       const checkout = await annualDinnerService.checkout({
         eventName: 'annual-dinner',
         passId: selectedPass,
-        teachers,
+        teachers: currentTier.teachers ? teachers : 0,
         spouseName: currentTier.spouse ? spouseName.trim() : undefined,
-        under12: currentTier.group === 'golden' ? under12 : 0,
-        above12: currentTier.group === 'golden' ? above12 : 0,
+        under12: currentTier.children ? under12 : 0,
+        above12: currentTier.children ? above12 : 0,
       });
       annualDinnerService.redirectToGateway(checkout);
     } catch (error) {

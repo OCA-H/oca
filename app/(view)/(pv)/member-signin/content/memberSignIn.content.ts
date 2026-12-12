@@ -37,7 +37,7 @@ export const memberSignInContent = {
     subtitle: 'OCA Member exclusive area',
     methodTabs: [
       { value: 'password', label: 'Password' },
-      { value: 'otp', label: 'Mobile OTP' },
+      { value: 'otp', label: 'Email OTP' },
     ] as const,
     userLabel: 'Member ID / User ID / Email ID / Mobile',
     userPlaceholder: 'Your member ID, user ID, email or mobile number',
@@ -62,7 +62,7 @@ export const forgotPasswordContent = {
     title: 'Back into your account in three steps',
     steps: [
       { title: 'Tell us who you are', desc: 'Your member ID, user ID, email or the mobile number on your account.' },
-      { title: 'Check your inbox or phone', desc: 'We email a secure link, or text a 6-digit code to your mobile.' },
+      { title: 'Check your inbox', desc: 'We email a secure link, or a 6-digit code, to the address on your account.' },
       { title: 'Choose a new password', desc: 'Links and codes work once and expire soon after they are sent.' },
     ],
     footQuestion: 'Remembered it? ',
@@ -71,9 +71,9 @@ export const forgotPasswordContent = {
   },
   methodTabs: [
     { value: 'email', label: 'Email link' },
-    { value: 'otp', label: 'Mobile OTP' },
+    { value: 'otp', label: 'Email OTP' },
   ] as const,
-  otpSubtitle: 'Enter the mobile number on your account and we will text you a code to reset your password.',
+  otpSubtitle: 'Enter the details you signed up with and we will email you a code to reset your password.',
   form: {
     title: 'Forgot your password?',
     subtitle: 'Enter the details you signed up with and we will email you a link to reset it.',
@@ -144,15 +144,16 @@ export const resetPasswordContent = {
   },
 };
 
-/** The mobile number + texted code form, on the sign-in and forgot password pages. */
+/** The identifier + emailed code form, on the sign-in and forgot password pages. */
 export const otpContent = {
-  mobileLabel: 'Mobile number',
-  mobilePlaceholder: 'The mobile number on your account',
-  sendText: 'Send code',
+  identifierLabel: 'Member ID / User ID / Email ID / Mobile',
+  identifierPlaceholder: 'Your member ID, user ID, email or mobile number',
+  sendText: 'Email me a code',
   sendingText: 'Sending…',
   codeLabel: '6-digit code',
   codePlaceholder: '••••••',
   sentTo: 'Code sent to',
+  forAccount: 'for',
   changeNumberText: 'Change',
   resendText: 'Resend code',
   resendInText: 'Resend code in {seconds}s',
@@ -160,10 +161,10 @@ export const otpContent = {
   signingInText: 'Verifying…',
   resetText: 'Verify & set new password',
   resettingText: 'Verifying…',
-  hint: 'Codes expire after 10 minutes. No text? Check the number, or sign in with your password.',
+  hint: 'Code expires in 10 minutes. Not there? Check spam.',
   errors: {
-    noNumber: 'Please enter your mobile number.',
-    badCode: 'Please enter the 6-digit code from the text message.',
+    noIdentifier: 'Please enter your Member ID, User ID, Email ID, or Mobile number.',
+    badCode: 'Please enter the 6-digit code from the email.',
     sendFailed: 'We could not send the code. Please try again.',
     verifyFailed: 'We could not check the code. Please try again.',
   },

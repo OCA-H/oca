@@ -67,3 +67,14 @@ export const fieldPath = (font: opentype.Font, text: string, box: FieldBox, ink:
   const d = glyphs.map((glyph, i) => glyph.getPath(box.x + offsets[i], box.baseline, size).toPathData(2)).join("");
   return `<path fill="${ink}" d="${d}"/>`;
 };
+
+/** The text as an SVG path centred on `cx`, at `size` or as much smaller as fits `maxWidth`. */
+export const centredPath = (font: opentype.Font, text: string, box: { cx: number; baseline: number; maxWidth: number; size: number }, ink: string) => {
+  const glyphs = glyphsFor(font, text);
+  const { width } = layout(font, glyphs, box.size);
+  const size = width > box.maxWidth ? Math.max(MIN_SIZE, (box.size * box.maxWidth) / width) : box.size;
+  const { offsets, width: fitted } = layout(font, glyphs, size);
+  const x = box.cx - fitted / 2;
+  const d = glyphs.map((glyph, i) => glyph.getPath(x + offsets[i], box.baseline, size).toPathData(2)).join("");
+  return `<path fill="${ink}" d="${d}"/>`;
+};

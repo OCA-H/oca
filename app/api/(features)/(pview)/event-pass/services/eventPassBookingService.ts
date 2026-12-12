@@ -358,11 +358,12 @@ export class EventPassBookingService {
     const includesSpouse = pass?.includesSpouse ?? Boolean(booking.spouseName);
     const batch = user?.batchYear;
     const [card, receipt] = await Promise.all([
-      renderPassCard(passCardDesign({ eventName: booking.eventName, passId: booking.passId, includesSpouse }), {
+      renderPassCard(passCardDesign({ eventName: booking.eventName, passId: booking.passId, includesSpouse, name: `${pass?.tierTitle ?? ""} ${booking.passLabel}` }), {
         memberName: booking.fullName,
         spouseName: booking.spouseName,
         memberId: booking.memberId,
         batch,
+        passTitle: pass?.tierTitle ?? booking.passLabel,
       }),
       renderReceipt({
         receiptNo: booking.orderId,

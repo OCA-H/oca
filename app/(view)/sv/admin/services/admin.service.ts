@@ -67,6 +67,10 @@ export interface AdminEventPass {
   label: string;
   description: string | null;
   batchEligibility: string | null;
+  /** Add-ons the event page offers with this pass. */
+  includesSpouse: boolean;
+  allowsChildren: boolean;
+  allowsTeacherSponsorship: boolean;
   price: number;
   currency: string;
   /** Null: not limited. */
@@ -82,7 +86,12 @@ export interface AdminEventPass {
 
 /** What the admin can change on a pass. */
 export interface EventPassChanges {
+  /** The pass's line on the card, e.g. "Single" or "With spouse". */
+  title: string;
   label: string;
+  includesSpouse: boolean;
+  allowsChildren: boolean;
+  allowsTeacherSponsorship: boolean;
   description: string;
   batchEligibility: string;
   price: number;
@@ -357,6 +366,10 @@ export const adminService = {
 
   updatePass: async (id: number, changes: EventPassChanges): Promise<AdminEventPass> =>
     (await adminRequest<{ data: AdminEventPass }>(`/api/sv/admin/event-passes/${id}`, { method: "PATCH", body: changes })).data,
+
+  /** A locked copy of the pass, with every seat free. */
+  clonePass: async (id: number): Promise<AdminEventPass> =>
+    (await adminRequest<{ data: AdminEventPass }>(`/api/sv/admin/event-passes/${id}/clone`, { method: "POST" })).data,
 
   /** One page of an event's bookings, newest first. */
   listBookings: (event: string, query: ListQuery): Promise<PagedList<AdminBooking, PaymentSummary & { oversold: number }>> =>

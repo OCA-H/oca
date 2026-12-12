@@ -1,4 +1,4 @@
-/** What a texted code is for: signing in, or setting a new password. */
+/** What an emailed code is for: signing in, or setting a new password. */
 export type OtpPurpose = 'sign-in' | 'reset';
 
 export interface SignInResponse {
@@ -65,24 +65,24 @@ export const memberSignInService = {
     return json.message as string;
   },
 
-  /** Texts a sign-in code to the number, if it is on a member account. */
-  sendOtp: async (phone: { countryCode: string; mobile: string }): Promise<string> => {
+  /** Emails a one-time code to the account matching the member ID, user ID, email or mobile. */
+  /** Resolves to the address the code went to, masked (e.g. "pr••••@gmail.com"). */
+  sendOtp: async (payload: { identifier: string; purpose: OtpPurpose }): Promise<string> => {
     const res = await fetch('/api/auth/otp/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(phone),
+      body: JSON.stringify(payload),
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.fields?.mobile || json?.error || 'We could not send the code. Please try again.');
+      throw new Error(json?.fields?.identifier || json?.error || 'We could not send the code. Please try again.');
     }
-    return json.message as string;
+    return json.data?.email as string;
   },
 
-  /** Checks a texted code: signs in (sets the session cookie), or returns a password reset token. */
+  /** Checks an emailed code: signs in (sets the session cookie), or returns a password reset token. */
   verifyOtp: async (payload: {
-    countryCode: string;
-    mobile: string;
+    identifier: string;
     code: string;
     purpose: OtpPurpose;
   }): Promise<SignInResponse & { data?: { resetToken?: string } }> => {
@@ -94,7 +94,7 @@ export const memberSignInService = {
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.ok) {
-      throw new Error(json?.fields?.code || json?.fields?.mobile || json?.error || 'We could not check the code. Please try again.');
+      throw new Error(json?.fields?.code || json?.fields?.identifier || json?.error || 'We could not check the code. Please try again.');
     }
     return json;
   },

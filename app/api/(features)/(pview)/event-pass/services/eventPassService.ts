@@ -165,7 +165,18 @@ export class EventPassService {
     // Seats left empty (null) mean the pass is not limited.
     const seats = (key: string, label: string): number | null => (payload[key] === null ? null : whole(key, label));
 
+    // Add-on switches: each must be sent as true or false.
+    const flag = (key: string, label: string): boolean => {
+      const value = payload[key];
+      if (typeof value !== "boolean") fields[key] = `Choose whether ${label} is shown.`;
+      return value === true;
+    };
+
+    const title = text("title", "Name on the card", 150, true);
     const label = text("label", "Name on the site", 200, true);
+    const includesSpouse = flag("includesSpouse", "the spouse name");
+    const allowsChildren = flag("allowsChildren", "the children add-on");
+    const allowsTeacherSponsorship = flag("allowsTeacherSponsorship", "teacher sponsorship");
     const description = text("description", "Description", 500);
     const batchEligibility = text("batchEligibility", "Who can book", 100);
     let statusNote = text("statusNote", "Note on the card", 255);
@@ -192,7 +203,11 @@ export class EventPassService {
     }
 
     const updated = await this.repository.update(id, {
+      title: title!,
       label: label!,
+      includesSpouse,
+      allowsChildren,
+      allowsTeacherSponsorship,
       description,
       batchEligibility,
       statusNote,
@@ -206,6 +221,57 @@ export class EventPassService {
     // The event page's "at a glance" box shows the new price on the next visit.
     refreshPassPrices();
     return updated;
+  }
+
+  /**
+   * The admin panel's clone: a new pass with every detail of the given one (price, seats, spouse and
+   * children options, add-on prices), under a fresh pass id. It starts locked, with every seat free and
+   * nothing paid for, so the admin can adjust it before opening it for booking.
+   */
+  async cloneFromAdmin(id: number): Promise<EventPass> {
+    const source = await this.repository.findById(id);
+    if (!source) throw HttpError.notFound("That pass no longer exists.");
+
+    // "eb-spouse" -> "eb-spouse-copy", then "eb-spouse-copy-2" and on; cloning a copy does not stack "-copy".
+    const base = source.passId.replace(/-copy(-\d+)?$/, "").slice(0, 38);
+    let passId = "";
+    for (let n = 1; n < 1000; n++) {
+      const candidate = n === 1 ? `${base}-copy` : `${base}-copy-${n}`;
+      if (!(await this.repository.findByPassId(source.eventName, candidate))) {
+        passId = candidate;
+        break;
+      }
+    }
+    if (!passId) throw HttpError.conflict("This pass has too many copies already.");
+
+    const totalQuantity = source.totalQuantity;
+    const isAutoNote = !source.statusNote || source.statusNote.endsWith(" left") || source.statusNote === "Sold out";
+    const statusNote = totalQuantity !== null && isAutoNote ? (totalQuantity === 0 ? "Sold out" : `${totalQuantity} left`) : source.statusNote;
+
+    const created = await this.repository.create({
+      eventName: source.eventName,
+      passId,
+      tierGroup: source.tierGroup,
+      tierTitle: source.tierTitle,
+      title: source.title,
+      label: `${source.label} (copy)`.slice(0, 200),
+      description: source.description,
+      batchEligibility: source.batchEligibility,
+      price: source.price,
+      originalPrice: source.originalPrice,
+      currency: source.currency,
+      totalQuantity,
+      availableQuantity: totalQuantity,
+      includesSpouse: source.includesSpouse,
+      allowsChildren: source.allowsChildren,
+      allowsTeacherSponsorship: source.allowsTeacherSponsorship,
+      status: "locked",
+      statusNote,
+      displayOrder: source.displayOrder,
+      metadata: source.metadata ? structuredClone(source.metadata) : null,
+    });
+    refreshPassPrices();
+    return created;
   }
 
   async delete(id: number): Promise<void> {

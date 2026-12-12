@@ -31,6 +31,9 @@ const toAdminPass = (pass: EventPass, sales?: { paid: number; revenue: number })
   label: pass.label,
   description: pass.description,
   batchEligibility: pass.batchEligibility,
+  includesSpouse: pass.includesSpouse,
+  allowsChildren: pass.allowsChildren,
+  allowsTeacherSponsorship: pass.allowsTeacherSponsorship,
   price: pass.price,
   currency: pass.currency,
   totalQuantity: pass.totalQuantity,
@@ -100,6 +103,16 @@ export class EventPassAdminController extends BaseController {
       const pass = await eventPassService.updateFromAdmin(id, await this.readJson(request));
       const sales = (await this.bookings.paidSalesByPass()).find((s) => s.eventPassId === pass.id);
       return this.ok({ message: `Saved. The ${eventPassEvent(pass.eventName).name} page now shows your changes.`, data: toAdminPass(pass, sales) });
+    })
+  );
+
+  /** POST /api/sv/admin/event-passes/{id}/clone: a locked copy of the pass, ready to be edited and opened. */
+  clonePass = withAdminAuth<PassContext>((_request, _admin, _session, context) =>
+    this.handle(async () => {
+      const id = Number((await context.params).id);
+      if (!Number.isInteger(id) || id <= 0) throw HttpError.badRequest("Invalid pass id.");
+      const pass = await eventPassService.cloneFromAdmin(id);
+      return this.ok({ message: `Copied. "${pass.label}" is locked until you open it.`, data: toAdminPass(pass) });
     })
   );
 
