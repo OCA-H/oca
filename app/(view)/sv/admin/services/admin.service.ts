@@ -67,6 +67,10 @@ export interface AdminEventPass {
   label: string;
   description: string | null;
   batchEligibility: string | null;
+  /** Add-ons the event page offers with this pass. */
+  includesSpouse: boolean;
+  allowsChildren: boolean;
+  allowsTeacherSponsorship: boolean;
   price: number;
   currency: string;
   /** Null: not limited. */
@@ -82,7 +86,12 @@ export interface AdminEventPass {
 
 /** What the admin can change on a pass. */
 export interface EventPassChanges {
+  /** The pass's line on the card, e.g. "Single" or "With spouse". */
+  title: string;
   label: string;
+  includesSpouse: boolean;
+  allowsChildren: boolean;
+  allowsTeacherSponsorship: boolean;
   description: string;
   batchEligibility: string;
   price: number;

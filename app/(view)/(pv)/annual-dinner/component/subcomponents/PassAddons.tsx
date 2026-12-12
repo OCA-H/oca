@@ -9,6 +9,7 @@ const countOptions = (max: number): DropdownOption[] =>
 
 const TEACHER_OPTIONS = countOptions(10);
 const CHILD_OPTIONS = countOptions(6);
+const rupees = (amount: number) => `\u20B9${amount.toLocaleString('en-IN')}`;
 
 interface PassAddonsProps {
   currentTier: PassTier | null;
@@ -33,7 +34,8 @@ export const PassAddons: React.FC<PassAddonsProps> = ({
   above12,
   setAbove12,
 }) => {
-  if (!currentTier) return null;
+  // Each add-on is switched on or off per pass in the admin panel; with none, the step is not shown.
+  if (!currentTier || !(currentTier.teachers || currentTier.spouse || currentTier.children)) return null;
 
   return (
     <div id="dn-step2">
@@ -42,35 +44,37 @@ export const PassAddons: React.FC<PassAddonsProps> = ({
         <h3>Add-ons</h3>
       </div>
 
-      <div className="dn-sponsor">
-        <span className="dn-sponsor-ico">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path
-              d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"
-              stroke="currentColor"
-              strokeWidth="1.6"
+      {currentTier.teachers && (
+        <div className="dn-sponsor">
+          <span className="dn-sponsor-ico">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+            </svg>
+          </span>
+          <div className="dn-sponsor-t">
+            <b>Sponsor a teacher</b>
+            <span>{rupees(currentTier.teacherPrice ?? 5000)} per teacher</span>
+          </div>
+          <div className="field">
+            <label htmlFor="ad-teachers" className="dn-sr">
+              Number of teachers to sponsor
+            </label>
+            <CustomDropdown
+              id="ad-teachers"
+              name="teachers"
+              value={String(teachers)}
+              onChange={(val) => setTeachers(parseInt(val, 10) || 0)}
+              options={TEACHER_OPTIONS}
+              placeholder="None"
+              ariaLabel="Number of teachers to sponsor"
             />
-          </svg>
-        </span>
-        <div className="dn-sponsor-t">
-          <b>Sponsor a teacher</b>
-          <span>&#8377;5,000 per teacher &middot; available with every pass</span>
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="ad-teachers" className="dn-sr">
-            Number of teachers to sponsor
-          </label>
-          <CustomDropdown
-            id="ad-teachers"
-            name="teachers"
-            value={String(teachers)}
-            onChange={(val) => setTeachers(parseInt(val, 10) || 0)}
-            options={TEACHER_OPTIONS}
-            placeholder="None"
-            ariaLabel="Number of teachers to sponsor"
-          />
-        </div>
-      </div>
+      )}
 
       <div className="dn-extras" id="dn-spouse" hidden={!currentTier.spouse}>
         <div className="field">
@@ -89,13 +93,13 @@ export const PassAddons: React.FC<PassAddonsProps> = ({
       <div
         className="dn-extras dn-addons"
         id="dn-addons"
-        hidden={currentTier.group !== 'golden'}
+        hidden={!currentTier.children}
       >
-        <h4>Golden Pass extras</h4>
+        <h4>Children</h4>
         <div className="field-row">
           <div className="field">
             <label htmlFor="ad-under12">
-              Children under 12 <span className="dn-note">&#8377;2,500 per child</span>
+              Children under 12 <span className="dn-note">{rupees(currentTier.under12Price ?? 2500)} per child</span>
             </label>
             <CustomDropdown
               id="ad-under12"
@@ -109,7 +113,7 @@ export const PassAddons: React.FC<PassAddonsProps> = ({
           </div>
           <div className="field">
             <label htmlFor="ad-above12">
-              Children above 12 <span className="dn-note">&#8377;3,000 per child</span>
+              Children above 12 <span className="dn-note">{rupees(currentTier.above12Price ?? 3000)} per child</span>
             </label>
             <CustomDropdown
               id="ad-above12"

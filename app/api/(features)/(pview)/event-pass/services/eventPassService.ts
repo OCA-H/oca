@@ -165,7 +165,18 @@ export class EventPassService {
     // Seats left empty (null) mean the pass is not limited.
     const seats = (key: string, label: string): number | null => (payload[key] === null ? null : whole(key, label));
 
+    // Add-on switches: each must be sent as true or false.
+    const flag = (key: string, label: string): boolean => {
+      const value = payload[key];
+      if (typeof value !== "boolean") fields[key] = `Choose whether ${label} is shown.`;
+      return value === true;
+    };
+
+    const title = text("title", "Name on the card", 150, true);
     const label = text("label", "Name on the site", 200, true);
+    const includesSpouse = flag("includesSpouse", "the spouse name");
+    const allowsChildren = flag("allowsChildren", "the children add-on");
+    const allowsTeacherSponsorship = flag("allowsTeacherSponsorship", "teacher sponsorship");
     const description = text("description", "Description", 500);
     const batchEligibility = text("batchEligibility", "Who can book", 100);
     let statusNote = text("statusNote", "Note on the card", 255);
@@ -192,7 +203,11 @@ export class EventPassService {
     }
 
     const updated = await this.repository.update(id, {
+      title: title!,
       label: label!,
+      includesSpouse,
+      allowsChildren,
+      allowsTeacherSponsorship,
       description,
       batchEligibility,
       statusNote,

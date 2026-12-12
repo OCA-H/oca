@@ -7,8 +7,15 @@ import { adminService, type AdminEventPass, type EventPassChanges } from '../ser
 /** Form values: numbers stay strings while typed, so a cleared box is not read as 0. */
 export type PassForm = Record<keyof EventPassChanges, string>;
 
+// Add-on switches show as a Yes/No select, so they are held as 'yes' or 'no' while editing.
+const yesNo = (value: boolean) => (value ? 'yes' : 'no');
+
 export const passToForm = (pass: AdminEventPass): PassForm => ({
+  title: pass.title,
   label: pass.label,
+  includesSpouse: yesNo(pass.includesSpouse),
+  allowsChildren: yesNo(pass.allowsChildren),
+  allowsTeacherSponsorship: yesNo(pass.allowsTeacherSponsorship),
   description: pass.description ?? '',
   batchEligibility: pass.batchEligibility ?? '',
   price: String(pass.price),
@@ -85,6 +92,9 @@ export function usePassEditor(pass: AdminEventPass, onSaved: (pass: AdminEventPa
   const send = (values: PassForm) =>
     adminService.updatePass(pass.id, {
       ...values,
+      includesSpouse: values.includesSpouse === 'yes',
+      allowsChildren: values.allowsChildren === 'yes',
+      allowsTeacherSponsorship: values.allowsTeacherSponsorship === 'yes',
       price: toNumber(values.price),
       totalQuantity: toSeats(values.totalQuantity),
       availableQuantity: toSeats(values.availableQuantity),

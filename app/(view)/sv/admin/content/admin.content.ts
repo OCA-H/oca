@@ -340,7 +340,12 @@ export const adminContent = {
     groups: {
       booking: { title: "Booking & seats", lead: "What members pay, and how many can still book." },
       card: { title: "Shown on the pass card", lead: "How this pass reads on its event page." },
+      addons: { title: "Add-ons", lead: "What members can add when they choose this pass." },
     },
+    yesNoOptions: [
+      { value: "yes", label: "Yes, show it" },
+      { value: "no", label: "No, hide it" },
+    ],
     confirm: {
       title: (label: string) => `Save changes to ${label}?`,
       body: (page: string) => `The ${page} page shows these straight away.`,
@@ -382,7 +387,11 @@ export const adminContent = {
       { value: "locked", label: "Locked (shown, cannot be booked)" },
     ],
     fields: {
+      title: "Name on the card",
       label: "Name on the site",
+      includesSpouse: "Spouse name",
+      allowsChildren: "Children (under and over 12)",
+      allowsTeacherSponsorship: "Sponsor a teacher",
       price: "Price (₹)",
       totalQuantity: "Pass limit (Seats in total)",
       availableQuantity: "Seats left",
@@ -393,6 +402,11 @@ export const adminContent = {
       description: "Description",
     },
     hints: {
+      title: "The pass's line inside its tier card, e.g. \"Single\" or \"With spouse\".",
+      label: "The full name, used in the order summary, emails and receipts, e.g. \"Regular · Single\".",
+      includesSpouse: "Asks for the spouse's name at checkout. Use it for couple passes.",
+      allowsChildren: "Lets members add children under and over 12, at the prices set for this pass.",
+      allowsTeacherSponsorship: "Lets members sponsor teachers with this pass.",
       price: "Charged at checkout, and shown on the pass card and in the page's \"at a glance\" box.",
       totalQuantity: "Total pass limit. Increasing this automatically increases the seats left.",
       availableQuantity: "Seats left to book. Goes down by one with every paid booking.",

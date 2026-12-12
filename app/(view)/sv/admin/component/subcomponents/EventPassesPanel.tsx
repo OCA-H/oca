@@ -27,11 +27,20 @@ const FIELD_GROUPS: { title: string; lead: string; fields: FormField[] }[] = [
   {
     ...text.groups.card,
     fields: [
-      { key: 'label', label: text.fields.label, type: 'text', required: true, max: 200, wide: true },
+      { key: 'title', label: text.fields.title, type: 'text', required: true, max: 150, hint: text.hints.title },
+      { key: 'label', label: text.fields.label, type: 'text', required: true, max: 200, hint: text.hints.label },
       { key: 'batchEligibility', label: text.fields.batchEligibility, type: 'text', max: 100 },
       { key: 'displayOrder', label: text.fields.displayOrder, type: 'number', min: 0 },
       { key: 'statusNote', label: text.fields.statusNote, type: 'text', max: 255, hint: text.hints.statusNote, wide: true },
       { key: 'description', label: text.fields.description, type: 'textarea', max: 500 },
+    ],
+  },
+  {
+    ...text.groups.addons,
+    fields: [
+      { key: 'includesSpouse', label: text.fields.includesSpouse, type: 'select', options: text.yesNoOptions, hint: text.hints.includesSpouse },
+      { key: 'allowsChildren', label: text.fields.allowsChildren, type: 'select', options: text.yesNoOptions, hint: text.hints.allowsChildren },
+      { key: 'allowsTeacherSponsorship', label: text.fields.allowsTeacherSponsorship, type: 'select', options: text.yesNoOptions, hint: text.hints.allowsTeacherSponsorship },
     ],
   },
 ];
